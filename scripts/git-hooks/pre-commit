@@ -1,0 +1,89 @@
+#!/bin/bash
+# pre-commit — 提交前的硬门禁
+#
+# 两道门，都是"错了就拦"，不靠人记得执行：
+#   ① 防编造链接：当日日报文件已 staged 且 /tmp/radar-YYYY-MM-DD.txt 存在 → 跑 check-links.mjs
+#   ② 全视口回归：staged 变更触碰样式/模板/页面 → 跑 5 档视口截图（仅提示，见下）
+#
+# 为什么要有这道门（来自两条真实教训）：
+#   · 编造 lore mid 已复发三次（09-15 / 09-24 / 09-26）——护栏写在文档里等于没写
+#   · 09-20 改桌面端 header 打坏移动端，改了 4 轮——因为改完只验了桌面端
+#
+# 逃生口：SKIP_PRECOMMIT=1（会打印警告，且不阻止提交）
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 0
+
+if [ -n "${SKIP_PRECOMMIT:-}" ]; then
+  echo "[pre-commit] ⚠️ SKIP_PRECOMMIT 已设置，跳过硬门禁（本次提交未经校验）"
+  exit 0
+fi
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACM)
+
+# ═══════════ 门 ①：日报链接防编造 ═══════════
+TODAY=$(date +%Y-%m-%d)
+POST_STAGED=$(echo "$STAGED" | grep -E "^src/content/posts/${TODAY}-.*\.md$" | head -1)
+RADAR_SRC="/tmp/radar-${TODAY}.txt"
+
+if [ -n "$POST_STAGED" ]; then
+  if [ -f "$RADAR_SRC" ] && [ -s "$RADAR_SRC" ]; then
+    echo "[pre-commit] ① 校验 ${POST_STAGED} 的 lore 链接…"
+    if ! node skills/kernel-patch-radar/scripts/check-links.mjs "$POST_STAGED" "$RADAR_SRC"; then
+      rc=$?
+      if [ "$rc" -eq 2 ]; then
+        echo "[pre-commit] ⚠ 无法校验链接（check-links 退出 2）——按硬契约也不放行"
+        echo "[pre-commit]   修好输入后重跑；确需跳过用 SKIP_PRECOMMIT=1"
+        exit 1
+      fi
+      echo "[pre-commit] ✗ 链接校验未通过，已阻止提交"
+      exit 1
+    fi
+  else
+    echo "[pre-commit] ⚠ 当日日报已 staged，但找不到雷达源 $RADAR_SRC"
+    echo "[pre-commit]   无法验证链接是否编造——按硬契约不放行（三态退出：2 也不得放行）"
+    echo "[pre-commit]   修好输入后重跑；确需跳过用 SKIP_PRECOMMIT=1"
+    exit 1
+  fi
+fi
+
+# ═══════════ 门 ②：全视口回归 ═══════════
+STYLE_TOUCHED=$(echo "$STAGED" | grep -E '^(src/styles/|src/components/|src/layouts/|src/pages/|.*\.astro$|.*\.css$)' | head -5)
+if [ -n "$STYLE_TOUCHED" ]; then
+  echo "[pre-commit] ② 检测到样式/模板/页面变更："
+  echo "$STYLE_TOUCHED" | sed 's/^/    /'
+
+  SHOT="/home/jiaqi/.claude/skills/web-visual-check/scripts/shot.mjs"
+  if [ -f "$SHOT" ]; then
+    echo "[pre-commit]   跑 5 档视口截图（需要本地 dev server 已启动）…"
+    OUTDIR="/tmp/precommit-$(git rev-parse --short HEAD 2>/dev/null || date +%s)"
+    mkdir -p "$OUTDIR"
+    FAILED=0
+    for VP in 1440x900 1024x768 768x900 640x900 390x844; do
+      if ! node "$SHOT" "http://localhost:4321" shot \
+            --out "$OUTDIR/$VP.png" --viewport "$VP" >/dev/null 2>&1; then
+        FAILED=1
+        echo "    ✗ $VP 截图失败"
+      else
+        echo "    ✓ $VP"
+      fi
+    done
+    if [ "$FAILED" -eq 1 ]; then
+      echo "[pre-commit]   ✗ 部分视口截图失败——通常是 dev server 没起或页面渲染报错"
+      echo "[pre-commit]     先跑 npm run dev 确认页面正常，再重试提交"
+      echo "[pre-commit]     导出目录: $OUTDIR"
+      echo "[pre-commit]     确需跳过用 SKIP_PRECOMMIT=1（会打印警告）"
+      exit 1
+    fi
+    echo "[pre-commit]   截图已导出: $OUTDIR"
+    echo "[pre-commit]   ⚠ 放行，但请务必看一眼 390x844（移动端）那张"
+    echo "[pre-commit]     09-20 的教训：改桌面端打坏了移动端，改了 4 轮"
+    # 注意：截图成功即放行。硬拦每一次样式提交会逼人常开 SKIP_PRECOMMIT，
+    # 门禁就变成摆设——所以只在"截图本身失败"（真错误）时拦截。
+  else
+    echo "[pre-commit]   ⚠ 未找到截图脚本 $SHOT，跳过截图（仅警告）"
+  fi
+fi
+
+echo "[pre-commit] ✓ 门禁通过"
+exit 0
