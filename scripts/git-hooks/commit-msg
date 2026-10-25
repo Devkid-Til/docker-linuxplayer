@@ -1,0 +1,41 @@
+#!/bin/bash
+# commit-msg — 提交信息规范（DCO 签名 + 英文约束）
+#
+# 两道检查：
+#   ① 追加 Signed-off-by（内核 DCO 风格，原有行为）
+#   ② Subject 必须纯 ASCII —— 开源协作规范，中文 subject 无法评审
+#
+# 为什么 body 不硬拦：正文里允许引用中文原文（如用户原话），
+# 但**叙述部分**必须英文。这个区别机器分不清，所以 body 只警告不拦。
+# 依据：~/.claude/rules/commit-message.md
+set -uo pipefail
+
+MSG_FILE="$1"
+[ -f "$MSG_FILE" ] || exit 0
+
+# ── ① 追加 Signed-off-by（去重）──
+SIGNOFF="Signed-off-by: Jiaqi Shi <shijiaqi_develop@163.com>"
+if ! grep -qs "^Signed-off-by: Jiaqi Shi" "$MSG_FILE"; then
+  printf '\n%s\n' "$SIGNOFF" >> "$MSG_FILE"
+fi
+
+# ── ② Subject 必须纯 ASCII ──
+SUBJECT=$(grep -vE '^\s*#|^\s*$' "$MSG_FILE" | head -1)
+
+if printf '%s' "$SUBJECT" | LC_ALL=C grep -qP '[^\x00-\x7F]'; then
+  echo "[commit-msg] ✗ Subject 含非 ASCII 字符："
+  echo "    $SUBJECT"
+  echo
+  echo "  commit message 一律英文 + 祈使语气 + scope 前缀。"
+  echo "  例: fix(header): rebuild nav with grid to isolate Safari flex bug"
+  echo "  规则: ~/.claude/rules/commit-message.md"
+  exit 1
+fi
+
+# ── ③ Body 含非 ASCII 只警告（可能是在引用原文）──
+BODY=$(tail -n +2 "$MSG_FILE" | grep -vE '^\s*#|^\s*$')
+if printf '%s' "$BODY" | LC_ALL=C grep -qP '[^\x00-\x7F]'; then
+  echo "[commit-msg] ⚠ Body 含非 ASCII —— 若是转述请改英文；引用原文可以保留"
+fi
+
+exit 0

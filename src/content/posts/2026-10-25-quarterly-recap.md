@@ -1,6 +1,6 @@
 ---
 title: "Q3 内核盘点：8 月起飞、9 月补全，一个季度把基础栏目跑通"
-date: "2026-11-01"
+date: "2026-10-25"
 desc: "2026 年 Q3 内核盘点（8 月 1 日至 9 月 30 日，共 79 篇）：内存语义重写、Rust 驱动跨过 PCI/VFIO/DRM、KMS connector reset 删除、Landlock 扩展到 namespace/capability。"
 column: "quarterly"
 tags: ["季度盘点", "趋势观察", "里程碑"]

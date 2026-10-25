@@ -1,6 +1,6 @@
 ---
 title: "10 月内核盘点：内存语义重写、相机热插拔成主线，AI 开始改变审查流程"
-date: "2026-11-01"
+date: "2026-10-25"
 desc: "2026 年 10 月内核盘点：37 篇文章、32 条头条。VMA 标志语义显式化、相机容错管线、connector reset 删除、Landlock 长出 namespace/capability，以及 AI 辅助贡献带来的审查压力。"
 column: "monthly"
 tags: ["月度盘点", "趋势观察", "数据指标"]
