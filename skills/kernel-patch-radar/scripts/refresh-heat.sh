@@ -81,6 +81,6 @@ fi
 mv "$tmp" "$OUT"
 cd "$BLOG" || { echo "refresh-heat: 无法进入 $BLOG"; exit 1; }
 git add src/data/radar-stats.json src/data/radar-history.json
-git commit -q -m "chore(data): 板块活跃度刷新（$(date '+%F %H:%M')）" \
+git commit -q -m "chore(data): refresh board activity stats ($(date '+%F %H:%M'))" \
   || { echo "refresh-heat: commit 失败"; exit 1; }
 echo "refresh-heat: 已刷新 src/data/radar-stats.json 并触发部署"
