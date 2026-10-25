@@ -3,7 +3,7 @@ title: "ZDI 误发六枚内核 0day；KMS 的 connector reset 被连根拔掉"
 date: "2026-10-25"
 desc: "本周内核雷达：ZDI 把六个未修补 0day 误发到公开邮件列表，skb_zerocopy 页缓存写穿当天出修复；7.4 合并窗口里 connector reset 彻底移除、Landlock 长出 namespace/capability 两个新维度。"
 column: "weekly"
-tags: ["内存管理", "架构动向", "版本", "发布"]
+tags: ["内存管理", "架构动向", "版本/发布"]
 blocks:
   - type: hook
     text: >-
