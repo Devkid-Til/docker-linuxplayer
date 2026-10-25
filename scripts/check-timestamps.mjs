@@ -50,14 +50,20 @@ function collect(p) {
 }
 const srcText = srcPaths.flatMap(collect).join('\n');
 
-// 匹配 "Date: Mon, 21 Sep 2026 03:37:12 +0000" 这类
+// 匹配 "Date: Mon, 21 Sep 2026 03:37:12 +0000" 这类（原始邮件）
 const DATE_RE = /^Date:\s*(.+?)\s*$/gim;
+// 匹配 radar.sh 行首 ISO 时间戳 "2026-10-25T20:06:48Z|..."（雷达五字段格式）
+const RADAR_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)\|/gm;
 const utcTimes = [];
 for (const m of srcText.matchAll(DATE_RE)) {
   const t = Date.parse(m[1]);
   if (!Number.isNaN(t)) utcTimes.push({ raw: m[1], ms: t });
 }
-if (utcTimes.length === 0) die('源材料里没有可解析的 Date 头');
+for (const m of srcText.matchAll(RADAR_RE)) {
+  const t = Date.parse(m[1]);
+  if (!Number.isNaN(t)) utcTimes.push({ raw: m[1], ms: t });
+}
+if (utcTimes.length === 0) die('源材料里没有可解析的 Date 头或 radar ISO 时间戳');
 
 /* ── 文章：提取 〔MM-DD HH:MM 北京〕 ── */
 const article = readFileSync(articlePath, 'utf8');
