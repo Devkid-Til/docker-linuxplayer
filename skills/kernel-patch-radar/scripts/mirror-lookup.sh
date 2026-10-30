@@ -218,8 +218,11 @@ case "$CMD" in
   index) _build_index "$MAINLINE" "${REPO_IDX[mainline]}"; _build_index "$NEXT" "${REPO_IDX[next]}"; _build_index "$STABLE" "${REPO_IDX[stable]}"; _build_upstream_index ;;
   query) shift; [ "$#" -ge 1 ] || { echo "用法: mirror-lookup.sh query <mid> [...]" >&2; exit 1; }
     for m in "$@"; do
-      if ! printf '%s' "$m" | grep -qP '^[0-9]{12,16}\.[0-9]+'; then
-        echo "ERROR: 非法 mid: '$m'（应以 时间戳.序号 开头，如 20260807.123456-1-xxx@domain）" >&2
+      # 校验只挡垃圾（空格/无 @），不限制具体格式——大系列常用 b4 风格 mid
+      # （如 20261009-b4-mmap-prepare-vma-flag-sanify-v5-0-…@kernel.org），
+      # 底层 _idx_hit 是 grep -F 固定串匹配，对任意 mid 都能查（2026-10-30 修）。
+      if ! printf '%s' "$m" | grep -q '@' || printf '%s' "$m" | grep -qP '\s'; then
+        echo "ERROR: 非法 mid: '$m'（应含 @ 且无空白字符）" >&2
         continue
       fi
       _query_one "$m"; echo
