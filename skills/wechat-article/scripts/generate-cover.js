@@ -69,8 +69,69 @@ const COLOR_MAP = {
   '#8B7EC8': cv.muted,
 };
 
+// ── 长标题自适应：超宽先缩字号（下限 30px），仍超则拆两行 ──
+// 背景：模板按「≤16 字」设计，长标题直接溢出画布两侧被截断（2026-10-30 实测）。
+// 宽度估算（单位 em）：CJK/全角按 1，ASCII 字母数字按 0.55，空格按 0.3，其余半角按 0.45。
+function displayWidth(s) {
+  let w = 0;
+  for (const ch of s) {
+    const cp = ch.codePointAt(0);
+    if (cp === 0x20) w += 0.3;
+    else if (cp < 0x80) w += /[A-Za-z0-9]/.test(ch) ? 0.55 : 0.45;
+    else w += 1;
+  }
+  return w;
+}
+
+function fitTopicElement(svgTpl, topicText) {
+  const re = /<text([^>]*?)>\{\{TOPIC\}\}<\/text>/;
+  const m = svgTpl.match(re);
+  if (!m || !topicText) return svgTpl;
+  const attrs = m[1];
+  const get = (k, d) => {
+    const mm = attrs.match(new RegExp(k + '="([^"]+)"'));
+    return mm ? mm[1] : d;
+  };
+  const x = parseFloat(get('x', '450'));
+  const y = parseFloat(get('y', '0'));
+  const size = parseFloat(get('font-size', '50'));
+  const wMatch = svgTpl.match(/<svg[^>]*width="(\d+)"/);
+  const canvasW = wMatch ? parseFloat(wMatch[1]) : 900;
+  const usable = canvasW - 80;               // 两侧各留 40px
+  const wEm = displayWidth(topicText);
+  const attrNoSize = attrs.replace(/\s*font-size="[^"]+"/, '');
+  const escT = esc(topicText);
+
+  let replacement;
+  if (wEm * size <= usable) {
+    replacement = `<text${attrs}>${escT}</text>`;
+  } else if (usable / wEm >= 30) {
+    const ns = Math.floor(usable / wEm);
+    replacement = `<text${attrNoSize} font-size="${ns}">${escT}</text>`;
+  } else {
+    // 拆两行：优先在标点处断，其次在中间断
+    const ns = 38;
+    let split = Math.ceil(topicText.length / 2);
+    for (const p of ['；', '，', '、', '：', ';', ',', ' ']) {
+      const idx = topicText.indexOf(p, Math.floor(topicText.length * 0.35));
+      if (idx > 0 && idx < topicText.length * 0.78) { split = idx + 1; break; }
+    }
+    const l1 = esc(topicText.slice(0, split).trim());
+    const l2 = esc(topicText.slice(split).trim());
+    const lh = Math.round(ns * 1.35);
+    const y1 = Math.round(y - lh / 2 + 6);
+    const y2 = Math.round(y + lh / 2 + 6);
+    const attrNoSizeY = attrNoSize.replace(/\s*y="[^"]+"/, '');
+    replacement =
+      `<text${attrNoSizeY} font-size="${ns}" y="${y1}">${l1}</text>` +
+      `<text${attrNoSizeY} font-size="${ns}" y="${y2}">${l2}</text>`;
+  }
+  return svgTpl.replace(re, () => replacement);
+}
+
 const tpl = fs.readFileSync(tplPath, 'utf8');
-let svg = tpl
+let svg = fitTopicElement(tpl, topic);
+svg = svg
   .replace(/\{\{DATE\}\}/g, () => esc(date))
   .replace(/\{\{TOPIC\}\}/g, () => esc(topic))
   .replace(/\{\{SLOGAN\}\}/g, () => esc(slogan));
