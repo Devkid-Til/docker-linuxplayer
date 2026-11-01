@@ -46,6 +46,15 @@ fi
 # 约定：由作者显式提供 RECAP_RADAR_SRC（该周期的已发布文章 + 低频抓取拼接），
 # 仍对全部 lore 链接做逐字校验；不提供则拦截（三态契约：无法校验不放行）。
 if [ -n "$POST_STAGED" ] && echo "$POST_STAGED" | grep -qE -- '-(monthly|quarterly|yearly)-recap\.md$'; then
+  # 数字自洽先行（分类之和 = 总数；摘要不得只列部分分类）——2026-11-01 月报 desc 事故后加
+  echo "[pre-commit] ①c 校验盘点数字自洽…"
+  node scripts/check-recap-numbers.mjs "$POST_STAGED"
+  nrc=$?
+  if [ "$nrc" -ne 0 ]; then
+    echo "[pre-commit] ✗ 盘点数字不自洽，已阻止提交"
+    exit 1
+  fi
+
   RECAP_SRC="${RECAP_RADAR_SRC:-}"
   if [ -n "$RECAP_SRC" ] && [ -f "$RECAP_SRC" ] && [ -s "$RECAP_SRC" ]; then
     RADAR_SRC="$RECAP_SRC"
