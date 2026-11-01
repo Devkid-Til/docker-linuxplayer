@@ -42,6 +42,22 @@ if [ -n "$POST_STAGED" ] && echo "$POST_STAGED" | grep -q 'weekly-radar\.md$'; t
   fi
 fi
 
+# 盘点文章（月报/季报/年报）：内容跨整个周期，当日快照与周窗口都不适用。
+# 约定：由作者显式提供 RECAP_RADAR_SRC（该周期的已发布文章 + 低频抓取拼接），
+# 仍对全部 lore 链接做逐字校验；不提供则拦截（三态契约：无法校验不放行）。
+if [ -n "$POST_STAGED" ] && echo "$POST_STAGED" | grep -qE -- '-(monthly|quarterly|yearly)-recap\.md$'; then
+  RECAP_SRC="${RECAP_RADAR_SRC:-}"
+  if [ -n "$RECAP_SRC" ] && [ -f "$RECAP_SRC" ] && [ -s "$RECAP_SRC" ]; then
+    RADAR_SRC="$RECAP_SRC"
+    echo "[pre-commit] ① 检测到盘点文章，使用 RECAP_RADAR_SRC：$RECAP_SRC"
+  else
+    echo "[pre-commit] ⚠ 盘点文章需要跨周期校验源，但 RECAP_RADAR_SRC 未提供"
+    echo "[pre-commit]   生成方法：cat src/content/posts/<周期>-*.md 低频抓取文件 > /tmp/recap-source.txt"
+    echo "[pre-commit]   然后 RECAP_RADAR_SRC=/tmp/recap-source.txt git commit ..."
+    exit 1
+  fi
+fi
+
 if [ -n "$POST_STAGED" ]; then
   if [ -f "$RADAR_SRC" ] && [ -s "$RADAR_SRC" ]; then
     echo "[pre-commit] ① 校验 ${POST_STAGED} 的 lore 链接…"
