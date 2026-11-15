@@ -1,6 +1,6 @@
 ---
 title: "NVIDIA 开源 GPU 驱动开进虚拟化：vGPU manager 单日引 99 条讨论；DRM 状态回读 v8 扫尾"
-date: "2026-11-06"
+date: "2026-11-07"
 desc: "11-06 雷达：nova-core vGPU manager v4（32 帖）把 SR-IOV 虚拟 GPU 带进 Rust 驱动，单日 99 条评审；DRM state readout v8（39 帖）走向收尾；相机侧索尼 IMX681 v10、高通 CAMSS OPE v14、UBWC 格式文档 v2 三线并进。"
 column: "daily"
 tags: ["DRM", "media", "Rust", "PCI", "net", "mm"]
@@ -14,22 +14,21 @@ blocks:
       UBWC 压缩格式首次写进 V4L2 文档。
 
   - type: image
-    src: "http://kernelplayer.oss-cn-beijing.aliyuncs.com/kernel-blog/2026-11-06/cover.png"
-    alt: "封面 · 11月6日 · NVIDIA vGPU 与 DRM state readout"
+    src: "http://kernelplayer.oss-cn-beijing.aliyuncs.com/kernel-blog/2026-11-07/cover.png"
+    alt: "封面 · 11月7日 · NVIDIA vGPU 与 DRM state readout"
 
   - type: divider
     label: "📊 板块活跃度"
     kind: section
   - type: image
-    src: "http://kernelplayer.oss-cn-beijing.aliyuncs.com/kernel-blog/2026-11-06/board-heat.png"
-    alt: "板块活跃度条形图 · 11-06 近 24h"
+    src: "http://kernelplayer.oss-cn-beijing.aliyuncs.com/kernel-blog/2026-11-07/board-heat.png"
+    alt: "板块活跃度条形图 · 11-07 近 24h"
   - type: paragraph
     text: >-
-      近 24h 各板块真实计数：net 662 · DRM 598 · mm 505 · PCI 483 · fs 313 · media 229 ·
-      rt 141 · LSM 113 · Rust 54 · block 35 · arch 18 · virtio 0（合计 3151）。
-      net 与 DRM 双榜首；<strong>PCI 483 明显异常偏高</strong>——vGPU 系列同时投递到 PCI 列表，
-      加上 PCI capability 状态重构 17 帖，把 PCI 顶到了第三位；rt 141 也反常，
-      实时调度侧有一批 PREEMPT_RT 修正集中过评审。
+      近 24h 各板块真实计数：net 552 · DRM 457 · mm 397 · PCI 221 · media 193 ·
+      fs 189 · Rust 107 · LSM 84 · block 43 · arch 29 · rt 29 · virtio 0（合计 2301）。
+      net 与 DRM 双榜首；Rust 107 维持高位——Rust for Linux 的评审密度已连续多日
+      压在 100 上下，不再是「实验项」的声量。
 
   - type: divider
     label: "🎬 今日导读"
