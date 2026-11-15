@@ -1,18 +1,18 @@
 {
-  "date": "2026-11-13",
+  "date": "2026-11-15",
   "window": "24h",
   "lists": {
-    "media": 0,
-    "DRM": 0,
-    "mm": 0,
-    "PCI": 185,
-    "net": 0,
-    "fs": 0,
+    "media": 84,
+    "DRM": 233,
+    "mm": 281,
+    "PCI": 44,
+    "net": 4,
+    "fs": 136,
     "virtio": 0,
-    "Rust": 0,
-    "LSM": 0,
-    "block": 60,
-    "arch": 76,
-    "rt": 0
+    "Rust": 19,
+    "LSM": 155,
+    "block": 114,
+    "arch": 7,
+    "rt": 4
   }
 }
