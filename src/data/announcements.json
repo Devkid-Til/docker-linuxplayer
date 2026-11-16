@@ -1,9 +1,9 @@
 [
   {
     "id": "server-fault-2026-11-16",
-    "title": "🔧 服务器故障已处理",
+    "title": "各位kernel玩家，最近服务器出现轻微故障，现已处理，安心享用～",
     "date": "2026-11-16",
-    "summary": "各位kernel玩家，最近服务器出现轻微故障，现已处理，安心享用～",
+    "summary": "",
     "active": true
   },
   {
@@ -12,6 +12,6 @@
     "date": "2026-09-19",
     "summary": "Linux 内核玩家站点已上线，每日内核雷达、站长手记、内核英语持续更新。欢迎订阅 RSS。",
     "link": "/posts/2026-09-19-kernelplayer-site-launch/",
-    "active": false
+    "active": true
   }
 ]
