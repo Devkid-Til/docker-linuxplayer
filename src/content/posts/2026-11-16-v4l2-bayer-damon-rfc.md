@@ -1,7 +1,7 @@
 ---
 title: "V4L2 扩容高比特 Bayer：20/24/28-bit 原始格式进 UAPI；DAMON 27 帖 RFC 让用户上报数据属性"
 date: "2026-11-16"
-desc: "11-16 雷达：V4L2 维护者 Sakari Ailus 用 3 帖给 videodev2 增加 20/24/28-bit Bayer 像素格式，高比特深原始 sensor 有了标准表述；DAMON 提交 27 帖 RFC，让用户上报数据属性发现；相机侧附 ipu6 Tiger Lake 实机 bug、UVC 元数据包加固。"
+desc: "11-16 雷达：Renesas 的 Niklas Söderlund 用 3 帖给 videodev2 增加 20/24/28-bit Bayer 像素格式，高比特深原始 sensor 有了标准表述；DAMON 提交 27 帖 RFC，让用户上报数据属性发现；相机侧附 ipu6 Tiger Lake 实机 bug、UVC 元数据包加固。"
 column: "daily"
 tags: ["media", "mm", "DRM", "net", "Rust", "fs"]
 blocks:
@@ -49,12 +49,12 @@ blocks:
 
   - type: headline
     title: "V4L2 扩容：20/24/28-bit Bayer 格式进 UAPI，高比特深 raw 有了标准表述"
-    meta: "〔11-16 03:11 北京〕· [PATCH v2 0/3] media: uapi: videodev2: Add 20-, 24- and 28-bit bayer pixel formats · Sakari Ailus"
+    meta: "〔11-16 03:11 北京〕· [PATCH v2 0/3] media: uapi: videodev2: Add 20-, 24- and 28-bit bayer pixel formats · Niklas Söderlund (Renesas)"
     points:
       - label: 现状
         text: V4L2 的 raw Bayer 格式此前覆盖 8/10/12/14/16-bit。新的高比特深 sensor（工业、车载 HDR）出 20-bit 以上的原始数据，用户态没有标准 fourcc 可用，只能走私有格式或旁路。
       - label: 方案
-        text: 3 帖按位深逐个新增格式族：20-bit、24-bit、28-bit Bayer——每种位深覆盖各 Bayer 排布（RGGB/BGGR/GRBG/GBRG 的组合）。由 V4L2 维护者 Sakari Ailus 亲自提交，格式命名的规范性有保证。
+        text: 3 帖按位深逐个新增格式族：20-bit、24-bit、28-bit Bayer——每种位深覆盖各 Bayer 排布（RGGB/BGGR/GRBG/GBRG 的组合）。由 Renesas 的 Niklas Söderlund 提交，且明确说明是为 R-Car 采集管线多驱动支持这些格式先行铺路——UAPI 与驱动拆开送审是标准做法。
       - label: 为什么重要
         text: 像素格式是 V4L2 的 ABI——一旦定了就不能随意改。给 sensor 选型时，「驱动能不能用标准格式表述数据」直接影响用户态能不能零改动接入。高比特深格式入表，等于给这类 sensor 开了正门。
       - label: 下一步
