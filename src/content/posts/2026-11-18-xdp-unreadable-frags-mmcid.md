@@ -101,7 +101,7 @@ blocks:
         text: 单帖在 Receive Buffer Unavailable（RBU）中断里调度 RX NAPI——NAPI poll 中的 stmmac_rx_refill() 会补环并更新 RX tail，RX DMA 才恢复。
       - label: 效益
         text: 环耗尽从「静默丢包直到应用层发现」变成「中断驱动补环」，这是中断语义与 DMA 状态机对齐的典型修法。
-    relevance: "和你相关：RK3588 的 GMAC 就是 dwmac4；做以太网压力测试或 PTP 时，值得对照下游 BSP 看有没有同一处 RBU 补丁。"
+    relevance: "RK3588 的 GMAC 就是 dwmac4；做以太网压力测试或 PTP 时，值得对照下游 BSP 看有没有同一处 RBU 补丁。"
     link: "https://lore.kernel.org/netdev/<20261117042754.96177-1-david.wu@rock-chips.com>/"
 
   - type: divider
@@ -118,7 +118,7 @@ blocks:
         text: 原帖想直接删掉 reset 和随之无用的 reset control：IOMMU 驱动若在 assert/deassert 的窗口里访问寄存器（例如 rk_iommu_zap_lines() 做 IOTLB shootdown），系统会挂死。Michael 回复认同现状是「碰巧多数情况能用的 crude hack」，但认为直接删不是正解——下游有补丁把 reset 改成 shared，那才是方向。
       - label: 效益
         text: 结论尚未收敛，但问题边界清楚了：suspend 路径的 reset 与 IOMMU 的并发访问，必须有显式的所有权或共享约定。
-    relevance: "和你相关：RK3588 相机链路（CSI → VICAP → IOMMU）的 suspend/resume 最容易出偶发挂死；这条讨论给出的切入点正是 reset 所有权。"
+    relevance: "RK3588 相机链路（CSI → VICAP → IOMMU）的 suspend/resume 最容易出偶发挂死；这条讨论给出的切入点正是 reset 所有权。"
     link: "https://lore.kernel.org/linux-media/<55886a47-47a5-4f52-97d8-69b5142ecb28@collabora.com>/"
 
   - type: divider
@@ -135,7 +135,7 @@ blocks:
         text: 6 帖消除这些 spurious -EBUSY，并显式补上 stall 处理（否则队列无界会 oops 内核）；同时把 fake_commit->flip_done 的完成点收敛到 setup_commit，并加 KUnit 覆盖。
       - label: 效益
         text: 驱动不再被假错误打断；队列深度从「靠错误码副作用」变成显式的等待策略。
-    relevance: "和你相关：写 DRM 驱动时，fake commit 常出现在「plane 已更新但 CRTC 未参与」的场景；这套改动把返回值语义理顺了。"
+    relevance: "写 DRM 驱动时，fake commit 常出现在「plane 已更新但 CRTC 未参与」的场景；这套改动把返回值语义理顺了。"
     link: "https://lore.kernel.org/dri-devel/<20261117200253.27078-1-ville.syrjala@linux.intel.com>/"
 
   - type: divider
@@ -152,7 +152,7 @@ blocks:
         text: 启动时 gigantic HugeTLB 页会在 kmsan_init_shadow() 之后重新初始化页描述符，把元数据映射抹掉。v2 把指针搬进 page_ext——page_ext 独立于 struct page 内容，且在 kmsan_init_shadow() 之前就可用。
       - label: 效益
         text: 不必在 memmap 路径里塞 KMSAN 专用状态，也不必把 kmsan_init_shadow() 推到 memblock 拆除之后。
-    relevance: "和你相关：调内存相关驱动时，KMSAN 报的「未初始化值」若来自被抹掉的元数据，会表现为随机噪声；这类基础设施修复能减少误报。"
+    relevance: "调内存相关驱动时，KMSAN 报的「未初始化值」若来自被抹掉的元数据，会表现为随机噪声；这类基础设施修复能减少误报。"
     link: "https://lore.kernel.org/linux-mm/<20261117120627.50601-1-songmuchun@bytedance.com>/"
 
   - type: highlight
@@ -165,7 +165,7 @@ blocks:
         text: v5 引入 MEMCG_DMABUF 统计与 obj_cgroup_reserve/cancel、mem_cgroup_commit/uncharge 一组接口，并用 charge_fd 把记账转给真正使用 buffer 的进程。
       - label: 效益
         text: 客户端 cgroup 的内存限制第一次能覆盖到它实际占用的 GPU/相机 buffer。
-    relevance: "和你相关：相机与显示管线大量使用 dma-buf；记账打通后，「进程把整机内存吃光但账上看不见」的情况会减少。"
+    relevance: "相机与显示管线大量使用 dma-buf；记账打通后，「进程把整机内存吃光但账上看不见」的情况会减少。"
     link: "https://lore.kernel.org/linux-media/<20261117-v2_20230123_tjmercier_google_com-v5-0-1ce975f2a9ad@redhat.com>/"
 
   - type: divider
@@ -182,7 +182,7 @@ blocks:
         text: 4 个系列（6+2+6+4 帖）：commoncap 的能力检查接入 LSM；PR_SET_SECUREBITS 从 cap_capable() 改用 ns_capable()，让 LSM 能拒绝；新增 security_capable_lsm() 供三个 LSM 在检查策略守护的能力时调用；命名空间与能力拒绝记录补上类型、ID 与裁决信息。
       - label: 效益
         text: 「谁能否决一次能力使用」从隐式约定变成显式钩子；拒绝记录可以直接当审计证据。
-    relevance: "和你相关：做嵌入式安全加固（lockdown / SELinux / AppArmor）时，能力检查的 LSM 介入点决定了策略能不能真正落地。"
+    relevance: "做嵌入式安全加固（lockdown / SELinux / AppArmor）时，能力检查的 LSM 介入点决定了策略能不能真正落地。"
     link: "https://lore.kernel.org/linux-security-module/<20261117101157.2520463-1-mic@digikod.net>/"
 
   - type: divider
@@ -199,7 +199,7 @@ blocks:
         text: 14 帖补齐页表几何与描述符；D128 只支持权限间接（FEAT_S1PIE），缺特性时启动 panic（新增 CPU_STUCK_REASON_NO_D128）；TTBR/PAR 更新改用 MSRR/MRRS，PA_BITS 仍限 52 位，启动时清一次完整 128 位。
       - label: 效益
         text: 这是「地址空间上限」层面的架构扩展；对驱动开发者更直接的影响是：页表项宽度不再是常量，遍历代码里的硬编码假设要开始收敛。
-    relevance: "和你相关：读 arm64 页表遍历或 IOMMU 代码时，D128 会把「一个 PTE 就是一个 u64」这个隐含前提打破。"
+    relevance: "读 arm64 页表遍历或 IOMMU 代码时，D128 会把「一个 PTE 就是一个 u64」这个隐含前提打破。"
     link: "https://lore.kernel.org/linux-mm/<20261117070613.1183243-1-anshuman.khandual@arm.com>/"
 
   - type: highlight
@@ -212,7 +212,7 @@ blocks:
         text: v7.0-mk5 在 v7.0 上累积 330 帖（本版 114 帖）：arm64 用 PSCI 启停 CPU、host 为租户内核生成设备树、GICv3 只初始化自己的 redistributor/CPU 接口；PCI 设备 DMA 经 SMMUv3 限制在租户内存，VT-d 侧给租户分配并校验中断重映射表项。
       - label: 效益
         text: 内核升级与崩溃恢复可以做成「把整机交给新内核」；租户之间靠 IOMMU 做 DMA 隔离，设备以 lease 的形式出借。
-    relevance: "和你相关：多内核共享 PCI 设备的建模（lease + DMA confinement）与 VFIO 的「设备归属」是同一类问题，值得看它怎么划边界。"
+    relevance: "多内核共享 PCI 设备的建模（lease + DMA confinement）与 VFIO 的「设备归属」是同一类问题，值得看它怎么划边界。"
     link: "https://lore.kernel.org/lkml/<avzZLLKSZIlqAjag@pop-os.localdomain>/"
 
   - type: divider
@@ -229,7 +229,7 @@ blocks:
         text: Christian König 反对：signal 应该由驱动在 HW 事件时显式做，不能作为对象析构的副作用。Danilo Krummrich 反驳：HW state → jobqueue → job → driver fence 的所有权层级决定了 teardown 时 drop 顺序是明确的，在 drop 里带错误 signal 是合法收尾，而且给 HW state 对象做引用计数才是坏做法。
       - label: 效益
         text: 讨论没有直接结论，但把「Rust 所有权模型如何映射 dma-fence 语义」的边界讲清楚了。
-    relevance: "和你相关：写 DRM/Rust 驱动或评审抽象层时，「语言模型 vs 子系统语义」的冲突会反复出现，这段是现成案例。"
+    relevance: "写 DRM/Rust 驱动或评审抽象层时，「语言模型 vs 子系统语义」的冲突会反复出现，这段是现成案例。"
     link: "https://lore.kernel.org/linux-media/<DMXMSIQONGUW.1RRNS7I6LACD6@kernel.org>/"
 
   - type: more
