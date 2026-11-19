@@ -5,36 +5,66 @@ interface Props {
 }
 const { variant = 'desktop' } = Astro.props;
 const suffix = variant === 'mobile' ? '-mobile' : '-desktop';
-const active = announcements.filter(a => a.active).sort((a, b) => b.date.localeCompare(a.date));
-const latest = active[0] || null;
+
+// 公告规则：数据文件即历史列表；每条公告自 published_at 起 24 小时内显示在滚动条，
+// 过期后回落默认文案；默认文案不入历史列表（只存在于本组件的 DEFAULT_TITLE）。
+// 过期判断同时在构建期（SSR）与客户端各做一次：客户端那份保证不重新部署也能到时回落。
+const DEFAULT_TITLE = '欢迎来到 KERNEL PLAYER';
+const TTL_MS = 24 * 60 * 60 * 1000;
+const now = Date.now();
+const latest =
+  announcements
+    .filter((a) => a.published_at)
+    .sort((a, b) => b.published_at.localeCompare(a.published_at))
+    .find((a) => Date.parse(a.published_at) + TTL_MS > now) ?? null;
 const latestId = latest ? latest.id : '';
-const latestTitle = latest ? latest.title : '';
 const latestDate = latest ? latest.date : '';
+const tickerText = latest ? latest.title : DEFAULT_TITLE;
 ---
 <div class={`ann-bar ann-bar-${variant}`} id={`ann-bar${suffix}`}>
   <button class="ann-bell" id={`ann-bell${suffix}`} data-drawer-open="announcements" aria-label="公告" title="公告">
     📢
     <span class="ann-dot" id={`ann-dot${suffix}`}></span>
   </button>
-  {latest && (
-    <button class={`ann-scroll ann-scroll-${variant}`} data-drawer-open="announcements" aria-label="查看最新公告" title="查看最新公告">
-      <span class="ann-scroll-viewport">
-        <span class="ann-scroll-track">
-          <span class="ann-ticker-text" data-latest-id={latestId} data-latest-date={latestDate}>{latestTitle}</span>
-        </span>
+  <button class={`ann-scroll ann-scroll-${variant}`} data-drawer-open="announcements" aria-label="查看公告" title="查看公告">
+    <span class="ann-scroll-viewport">
+      <span class="ann-scroll-track">
+        <span class="ann-ticker-text" data-latest-id={latestId} data-latest-date={latestDate}>{tickerText}</span>
       </span>
-    </button>
-  )}
+    </span>
+  </button>
 </div>
+{variant === 'desktop' && <script type="application/json" class="ann-data" set:html={JSON.stringify(announcements)} />}
 
 <script is:inline>
   (function () {
     var KEY = 'kernel-blog-ann-read';
+    var TTL = 24 * 60 * 60 * 1000;
+    var DEFAULT_TEXT = '欢迎来到 KERNEL PLAYER';
+
+    // 客户端按真实时间重新选「当前公告」：发布后 24h 内显示，过期回落默认
+    var dataEl = document.querySelector('script.ann-data');
+    var list = [];
+    try { list = JSON.parse((dataEl && dataEl.textContent) || '[]'); } catch (e) { list = []; }
+    var now = Date.now();
+    var active = list.filter(function (a) {
+      return a.published_at && (Date.parse(a.published_at) + TTL > now);
+    }).sort(function (a, b) {
+      return b.published_at.localeCompare(a.published_at);
+    })[0] || null;
+
+    document.querySelectorAll('.ann-ticker-text').forEach(function (el) {
+      el.textContent = active ? active.title : DEFAULT_TEXT;
+      el.setAttribute('data-latest-id', active ? active.id : '');
+      el.setAttribute('data-latest-date', active ? active.date : '');
+    });
+
     var latestEl = document.querySelector('.ann-ticker-text');
     var latestId = latestEl ? latestEl.getAttribute('data-latest-id') : '';
     var latestDate = latestEl ? latestEl.getAttribute('data-latest-date') : '';
 
     function isUnread() {
+      if (!latestId) return false; // 默认文案不产生未读点
       try {
         var last = localStorage.getItem(KEY);
         if (!last) return true;
@@ -53,7 +83,9 @@ const latestDate = latest ? latest.date : '';
       if (e) e.stopPropagation();
       if (window.drawers) window.drawers.open('announcements');
       document.querySelectorAll('.ann-dot').forEach(function (dot) { dot.classList.remove('unread'); });
-      try { localStorage.setItem(KEY, JSON.stringify({ id: latestId, date: latestDate })); } catch (e) {}
+      if (latestId) {
+        try { localStorage.setItem(KEY, JSON.stringify({ id: latestId, date: latestDate })); } catch (e) {}
+      }
     }
 
     document.querySelectorAll('.ann-bell, .ann-scroll').forEach(function (btn) {

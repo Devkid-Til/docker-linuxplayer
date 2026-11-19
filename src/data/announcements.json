@@ -3,15 +3,15 @@
     "id": "server-fault-2026-11-16",
     "title": "各位kernel玩家，最近服务器出现轻微故障，现已处理，安心享用～",
     "date": "2026-11-16",
-    "summary": "",
-    "active": true
+    "published_at": "2026-11-16T21:38:39+08:00",
+    "summary": ""
   },
   {
     "id": "site-launch-2026-09-19",
     "title": "🎉 网站今日正式上线",
     "date": "2026-09-19",
+    "published_at": "2026-09-19T00:00:00+08:00",
     "summary": "Linux 内核玩家站点已上线，每日内核雷达、站长手记、内核英语持续更新。欢迎订阅 RSS。",
-    "link": "/posts/2026-09-19-kernelplayer-site-launch/",
-    "active": true
+    "link": "/posts/2026-09-19-kernelplayer-site-launch/"
   }
 ]

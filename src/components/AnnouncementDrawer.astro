@@ -1,18 +1,20 @@
 ---
 import Drawer from './Drawer.astro';
 import announcements from '../data/announcements.json';
-const active = announcements.filter(a => a.active).sort((a, b) => b.date.localeCompare(a.date));
+// 抽屉 = 历史公告列表：所有发过的公告都保留，不按 24h 时效过滤（时效只影响顶部滚动条的展示）。
+// 默认文案（欢迎语）不属于历史公告，不在此列表出现。
+const history = [...announcements].sort((a, b) => b.date.localeCompare(a.date));
 ---
 <Drawer id="announcements" title="📢 公告">
-  {active.length === 0 ? (
+  {history.length === 0 ? (
     <p class="ann-empty">暂无公告</p>
   ) : (
     <ul class="ann-list">
-      {active.map(item => (
+      {history.map(item => (
         <li class="ann-item" data-ann-id={item.id}>
           <span class="ann-date">{item.date}</span>
           <h4 class="ann-title">{item.title}</h4>
-          <p class="ann-summary">{item.summary}</p>
+          {item.summary && <p class="ann-summary">{item.summary}</p>}
           {item.link && <a class="ann-link" href={item.link}>查看详情 →</a>}
         </li>
       ))}
