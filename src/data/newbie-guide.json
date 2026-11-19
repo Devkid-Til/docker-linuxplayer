@@ -19,5 +19,11 @@
     "title": "📖 内核英语",
     "desc": "读补丁先看标题、术语和地道表达，降低阅读门槛。",
     "link": "/#english"
+  },
+  {
+    "title": "🧭 编码风格与补丁提交指南",
+    "desc": "官方文档归纳：代码风格、补丁拆分、提交信息、评审跟进的最小实践。",
+    "link": "/posts/2026-11-19-coding-style-submitting-patches-guide/",
+    "active": true
   }
 ]
