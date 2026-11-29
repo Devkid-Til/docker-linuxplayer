@@ -3,7 +3,7 @@ title: "内核周报：userland 容器 v8 收官——rootns 更名后一周三�
 date: "2026-11-29"
 desc: "userland 容器 v8 宣告最终 RFC——rootns 更名后一周内 v6→v7→v8，systemd/bubblewrap/podman 实验分支全部接通；sched/deadline 带宽记账两天连刷 v11/v12；12 板块全周累计热度与 10 个重点系列的合入状态。"
 column: "weekly"
-tags: ["LSM", "media", "DRM", "mm", "PCI", "net", "Rust"]
+tags: ["内存管理", "进程调度", "架构动向", "社区/生态"]
 blocks:
   - type: hook
     text: >-
