@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linux 内核驱动知识地图 · 从扫盲到深入</title>
+<style>
+  :root{
+    --ink:#1F2C40; --ink-2:#34435C; --accent:#F08136; --accent-soft:#FDF0E6;
+    --bg:#F8F6F1; --card:#FFFFFF; --line:#E5E0D6; --muted:#7A8394;
+    --green:#2E7D57; --green-soft:#E8F3ED; --red:#C0392B; --red-soft:#FBEAE8;
+    --amber:#B7791F; --amber-soft:#FCF3E2; --blue:#2B6CB0; --blue-soft:#E8F0F9;
+    --purple:#6B46C1; --purple-soft:#F0EBFA;
+    --radius:14px; --shadow:0 1px 2px rgba(31,44,64,.05),0 8px 24px rgba(31,44,64,.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:system-ui,-apple-system,"PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;font-size:15.5px}
+  #progress{position:fixed;top:0;left:0;height:3px;background:var(--accent);width:0;z-index:100;transition:width .1s}
+  .layout{display:flex;max-width:1240px;margin:0 auto;gap:36px;padding:0 24px}
+  nav{position:sticky;top:0;align-self:flex-start;width:240px;flex-shrink:0;height:100vh;overflow-y:auto;padding:28px 0 40px}
+  nav .brand{font-weight:800;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  nav .brand .dot{width:10px;height:10px;border-radius:3px;background:var(--accent)}
+  nav .sub{font-size:12px;color:var(--muted);margin-bottom:18px}
+  nav a{display:block;font-size:13px;color:var(--ink-2);text-decoration:none;padding:5px 12px;border-radius:8px;border-left:2px solid transparent;transition:.15s}
+  nav a:hover{background:#fff;color:var(--ink)}
+  nav a.active{background:#fff;border-left-color:var(--accent);font-weight:600;color:var(--ink);box-shadow:var(--shadow)}
+  main{flex:1;min-width:0;padding:28px 0 90px}
+  section{margin-bottom:48px;scroll-margin-top:24px}
+  h1{font-size:29px;line-height:1.3;letter-spacing:-.01em;margin-bottom:10px;font-weight:800}
+  h2{font-size:22px;font-weight:800;margin-bottom:6px;display:flex;align-items:center;gap:10px;letter-spacing:-.01em}
+  h2 .num{font-size:13px;font-weight:700;color:#fff;background:var(--ink);min-width:26px;height:26px;padding:0 6px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+  h3{font-size:16.5px;font-weight:700;margin:22px 0 8px}
+  p{margin-bottom:10px;color:var(--ink-2)}
+  .lead{font-size:16px;color:var(--muted);margin-bottom:16px}
+  strong{color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow);margin-bottom:16px}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:960px){.grid-2{grid-template-columns:1fr}nav{display:none}.layout{padding:0 16px}}
+  .tag{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 9px;border-radius:999px;vertical-align:2px}
+  .t-green{background:var(--green-soft);color:var(--green)}
+  .t-red{background:var(--red-soft);color:var(--red)}
+  .t-amber{background:var(--amber-soft);color:var(--amber)}
+  .t-blue{background:var(--blue-soft);color:var(--blue)}
+  .t-purple{background:var(--purple-soft);color:var(--purple)}
+  .t-gray{background:#EEF0F3;color:var(--muted)}
+  .hero{background:linear-gradient(135deg,#1F2C40 0%,#2C3E5A 60%,#3A4E6E 100%);color:#fff;border-radius:20px;padding:34px 34px 28px;margin-bottom:20px;position:relative;overflow:hidden}
+  .hero::after{content:"";position:absolute;right:-80px;top:-80px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(240,129,54,.35),transparent 65%)}
+  .hero .kicker{font-size:12.5px;letter-spacing:.14em;color:#F0A56A;font-weight:700;margin-bottom:10px;text-transform:uppercase}
+  .hero h1{color:#fff;margin-bottom:12px}
+  .hero p{color:#C7D0DE;max-width:680px;margin-bottom:0}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;position:relative;z-index:1}
+  .legend .item{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:8px 12px;font-size:12.5px;color:#D8DFE9}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+  .table-wrap{overflow-x:auto;border-radius:var(--radius);margin-bottom:16px}
+  th{background:#F1EEE7;text-align:left;font-size:12px;font-weight:700;color:var(--ink-2);padding:10px 13px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:10px 13px;border-bottom:1px solid #F0EDE6;vertical-align:top;color:var(--ink-2)}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#FCFBF8}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:#F1EEE7;border-radius:5px;padding:1px 6px;color:#7A4426}
+  pre{background:#1F2C40;color:#E6EAF2;border-radius:12px;padding:14px 16px;overflow-x:auto;font-size:12.5px;line-height:1.6;margin:10px 0}
+  pre code{background:none;color:inherit;padding:0;font-size:12.5px}
+  .diagram{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 16px 10px;margin:14px 0 18px;box-shadow:var(--shadow)}
+  .diagram .cap{font-size:12px;color:var(--muted);text-align:center;margin-top:6px;padding-bottom:4px}
+  .diagram svg{width:100%;height:auto;display:block}
+  .callout{border-radius:12px;padding:14px 18px;margin:12px 0;font-size:14px;display:flex;gap:12px;align-items:flex-start}
+  .callout .em{font-size:17px;line-height:1.4;flex-shrink:0}
+  .c-info{background:var(--blue-soft);color:#1E4E85}
+  .c-warn{background:var(--amber-soft);color:#7A4E0F}
+  .c-good{background:var(--green-soft);color:#1E5C40}
+  .c-red{background:var(--red-soft);color:#8A2A1E}
+  /* subsystem card */
+  .sub{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}
+  .sub .head{padding:16px 22px 12px;border-bottom:1px dashed var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FCFBF8}
+  .sub .head h3{margin:0;font-size:17px}
+  .sub .head .one{width:100%;font-size:13px;color:var(--muted);margin-top:2px}
+  .sub .body{padding:16px 22px 18px}
+  .level{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;font-size:14px}
+  .level .lv{flex-shrink:0;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:7px;margin-top:2px;white-space:nowrap}
+  .lv-1{background:#EEF0F3;color:#5B6577}
+  .lv-2{background:var(--blue-soft);color:var(--blue)}
+  .lv-3{background:var(--purple-soft);color:var(--purple)}
+  .level .txt{flex:1;color:var(--ink-2)}
+  .level ul{margin:4px 0 0 18px}
+  .level li{margin-bottom:4px}
+  .prob{background:#FCFBF8;border:1px solid var(--line);border-radius:10px;padding:12px 15px;margin-top:8px;font-size:13.5px}
+  .prob .t{font-weight:700;color:var(--ink);margin-bottom:4px}
+  .prob .row{color:var(--ink-2);margin-bottom:2px}
+  .prob .row b{color:var(--ink)}
+  .prob .row.fix{color:var(--green)}
+  .prob .row.fix b{color:var(--green)}
+  /* layer stack */
+  .stack{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 14px}
+  .stack .stitle{background:#F1EEE7;font-size:11px;font-weight:800;color:var(--muted);padding:6px 12px;letter-spacing:.1em}
+  .srow{display:flex;border-top:1px solid #EFEBE2}
+  .srow .sl{width:104px;flex-shrink:0;font-size:11.5px;font-weight:700;color:#fff;padding:8px 10px;display:flex;align-items:center}
+  .srow .sm{flex:1;padding:8px 12px;font-size:12.5px;color:var(--ink-2);background:#fff;line-height:1.65}
+  .srow .sm b{color:var(--ink)}
+  .srow .sm code{font-size:11px}
+  .l-u .sl{background:#5B6B85}.l-a .sl{background:#2B6CB0}.l-c .sl{background:#6B46C1}
+  .l-s .sl{background:#B7791F}.l-d .sl{background:#2E7D57}.l-h .sl{background:#1F2C40}
+  .opsline{font-size:12px;color:var(--muted);background:#F5F2EB;border-radius:8px;padding:7px 12px;margin:8px 0 0}
+  .opsline b{color:var(--ink-2)}
+  .stack + .level{margin-top:12px}
+  footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+  kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#F1EEE7;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;color:var(--ink-2)}
+  @media print{
+    nav,#progress{display:none}
+    body{background:#fff;font-size:11.5px}
+    .layout{display:block;max-width:none;padding:0}
+    section{break-inside:avoid-page;margin-bottom:24px}
+    .hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div class="layout">
+
+<nav id="nav">
+  <div class="brand"><span class="dot"></span>内核驱动知识地图</div>
+  <div class="sub">扫盲 → 深入 · 实战导向<br>2026-12-03</div>
+  <a href="#s0">0 · 怎么用</a>
+  <a href="#s1">1 · 全景分层</a>
+  <a href="#s2">2 · 驱动模型基础</a>
+  <a href="#s3">3 · V4L2</a>
+  <a href="#s4">4 · DRM / KMS</a>
+  <a href="#s5">5 · IIO / Input</a>
+  <a href="#s6">6 · TTY / 串口</a>
+  <a href="#s7">7 · I2C / SPI / GPIO</a>
+  <a href="#s8">8 · USB</a>
+  <a href="#s9">9 · MMC / SDIO</a>
+  <a href="#s10">10 · 网络 / 网卡</a>
+  <a href="#s11">11 · WiFi</a>
+  <a href="#s12">12 · CAN</a>
+  <a href="#s13">13 · 时钟电源 DVFS</a>
+  <a href="#s14">14 · 调试工具箱</a>
+  <a href="#s15">15 · 问题速查表</a>
+</nav>
+
+<main>
+
+<div class="hero">
+  <div class="kicker">Kernel Driver Knowledge Map</div>
+  <h1>Linux 内核驱动知识地图<br><span style="color:#F0A56A">从扫盲到深入 · 每个子系统都有典型问题</span></h1>
+  <p>按「定位一句话 → 扫盲 → 进阶 → 深入 → 典型问题」组织。典型问题全部是量产里真实出现的形态：症状、根因、定位命令三段式。</p>
+  <div class="legend">
+    <span class="item">🔰 扫盲 · 是什么、解决什么问题</span>
+    <span class="item">🧭 进阶 · 核心结构与关键流程</span>
+    <span class="item">🎓 深入 · 坑、边界与性能</span>
+  </div>
+</div>
+
+<!-- ============ S0 ============ -->
+<section id="s0">
+  <h2><span class="num">0</span>怎么用这份文档</h2>
+  <div class="card">
+    <p style="margin-bottom:8px"><strong>三种读法，按你的时间选：</strong></p>
+    <ul style="margin-left:20px;color:var(--ink-2)">
+      <li style="margin-bottom:6px"><strong>10 分钟速览</strong>：只看第 1 节全景图 + 第 15 节问题速查表</li>
+      <li style="margin-bottom:6px"><strong>单点补课</strong>：直接跳子系统（3–12 节），每节独立成篇</li>
+      <li><strong>系统性过一遍</strong>：按 §2 → §14 顺序，配合本地内核源码和 Rockchip SDK 文档交叉阅读</li>
+    </ul>
+    <p style="margin-top:10px;margin-bottom:0">所有内容交叉验证自：本地 linux-next 内核源码（<code>/ws/dev/kernel-mirrors/linux-next</code>）、Rockchip Linux 6.12 SDK 官方文档（<code>~/.claude/skills/rk3588-sdk-docs/</code>）与实际量产问题。</p>
+  </div>
+</section>
+
+<!-- ============ S1 ============ -->
+<section id="s1">
+  <h2><span class="num">1</span>全景分层：驱动在你系统里的位置</h2>
+  <div class="diagram">
+    <svg viewBox="0 0 980 430" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,-apple-system,'PingFang SC','Noto Sans CJK SC',sans-serif">
+      <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8A94A6"/></marker></defs>
+      <!-- user -->
+      <rect x="14" y="14" width="952" height="66" rx="10" fill="#EEF0F3"/>
+      <text x="30" y="38" font-size="13" font-weight="800" fill="#1F2C40">用户态</text>
+      <text x="30" y="60" font-size="12" fill="#5B6577">应用 / 库：v4l2-ctl · media-ctl · modetest · camera HAL · GStreamer · MPP demo · iperf3 · wpa_supplicant</text>
+      <!-- syscall line -->
+      <text x="490" y="103" text-anchor="middle" font-size="11.5" fill="#9AA1AE">系统调用：open / ioctl / read / write / mmap / poll　→　VFS（字符设备 / 块设备 / 网络 socket / sysfs / debugfs）</text>
+      <!-- subsystem row -->
+      <rect x="14" y="120" width="952" height="88" rx="10" fill="#E8F0F9"/>
+      <text x="30" y="144" font-size="13" font-weight="800" fill="#1E4E85">子系统框架层（框架负责公共逻辑，驱动只填回调）</text>
+      <g font-size="11.5" fill="#2B5F9E">
+        <rect x="28" y="156" width="88" height="36" rx="7" fill="#fff"/><text x="72" y="178" text-anchor="middle">V4L2/Media</text>
+        <rect x="126" y="156" width="80" height="36" rx="7" fill="#fff"/><text x="166" y="178" text-anchor="middle">DRM/KMS</text>
+        <rect x="216" y="156" width="66" height="36" rx="7" fill="#fff"/><text x="249" y="178" text-anchor="middle">IIO</text>
+        <rect x="292" y="156" width="70" height="36" rx="7" fill="#fff"/><text x="327" y="178" text-anchor="middle">Input</text>
+        <rect x="372" y="156" width="78" height="36" rx="7" fill="#fff"/><text x="411" y="178" text-anchor="middle">TTY/UART</text>
+        <rect x="460" y="156" width="86" height="36" rx="7" fill="#fff"/><text x="503" y="178" text-anchor="middle">Net/NAPI</text>
+        <rect x="556" y="156" width="96" height="36" rx="7" fill="#fff"/><text x="604" y="178" text-anchor="middle">USB gadget</text>
+        <rect x="662" y="156" width="84" height="36" rx="7" fill="#fff"/><text x="704" y="178" text-anchor="middle">MMC/SDIO</text>
+        <rect x="756" y="156" width="76" height="36" rx="7" fill="#fff"/><text x="794" y="178" text-anchor="middle">CAN</text>
+        <rect x="842" y="156" width="110" height="36" rx="7" fill="#fff"/><text x="897" y="178" text-anchor="middle">cfg80211/mac80211</text>
+      </g>
+      <!-- bus core -->
+      <rect x="14" y="228" width="460" height="70" rx="10" fill="#FDF0E6"/>
+      <text x="30" y="252" font-size="13" font-weight="800" fill="#B05B18">总线与设备模型（bus_type.match → driver.probe）</text>
+      <text x="30" y="274" font-size="12" fill="#8A5B14">platform · i2c · spi · usb · mmc(sdio) · pci · of(DTS 设备树) · device core</text>
+      <rect x="490" y="228" width="476" height="70" rx="10" fill="#F0EBFA"/>
+      <text x="506" y="250" font-size="13" font-weight="800" fill="#6B46C1">通用基础设施</text>
+      <text x="506" y="269" font-size="11.5" fill="#7C5CC4">clk · regulator · pinctrl/GPIO · DMA/IOMMU</text>
+      <text x="506" y="287" font-size="11.5" fill="#7C5CC4">interrupt(irqchip) · runtime PM · devres</text>
+      <!-- driver row -->
+      <rect x="14" y="318" width="952" height="56" rx="10" fill="#E8F3ED"/>
+      <text x="30" y="342" font-size="13" font-weight="800" fill="#1E5C40">具体驱动（填回调 + 读 datasheet + 配 DTS）</text>
+      <text x="30" y="363" font-size="12" fill="#3E7A5E">sensor 驱动 · panel 驱动 · 网卡驱动 · rtkm 驱动 · 触摸驱动 · camera pipeline · PMIC 驱动 ……</text>
+      <!-- hardware -->
+      <rect x="14" y="386" width="952" height="34" rx="9" fill="#1F2C40"/>
+      <text x="490" y="408" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">硬件：SoC 控制器 · Sensor · SerDes · Panel · PHY · Flash · 外设模组</text>
+    </svg>
+    <div class="cap">图 1 · 六层视角：用户态 → VFS → 子系统 → 总线/设备模型 → 具体驱动 → 硬件</div>
+  </div>
+  <div class="callout c-good"><span class="em">🧠</span><div><strong>心智模型：</strong>内核驱动 = <strong>「框架填表」</strong>。每个子系统都定义了一张"表"（ops 结构体），驱动的工作就是填表 + 在 probe 里注册；框架负责并发、缓冲、生命周期这些公共逻辑。<strong>遇到任何子系统，先找它那张表。</strong></div></div>
+
+  <h3>跨子系统总览：核心对象 × 要填的表</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>子系统</th><th>用户接口</th><th>框架核心对象</th><th>要填的表（ops）</th></tr></thead>
+    <tbody>
+      <tr><td><strong>字符设备</strong></td><td>/dev/xxx</td><td>cdev · dev_t · class</td><td><code>file_operations</code></td></tr>
+      <tr><td><strong>platform</strong></td><td>—（内部设备）</td><td>platform_device/driver · of core</td><td><code>probe/remove</code> · <code>of_match_table</code></td></tr>
+      <tr><td><strong>V4L2</strong></td><td>/dev/videoX · /dev/mediaX</td><td>v4l2_device · video_device · subdev · vb2</td><td><code>v4l2_subdev_ops</code> · <code>ioctl_ops</code> · <code>vb2_ops</code></td></tr>
+      <tr><td><strong>DRM/KMS</strong></td><td>/dev/dri/cardX</td><td>crtc · plane · encoder · connector</td><td><code>crtc/plane/connector_funcs</code> · <code>bridge_funcs</code></td></tr>
+      <tr><td><strong>IIO</strong></td><td>sysfs · /dev/iio:deviceX</td><td>iio_dev · channel · trigger · buffer</td><td><code>iio_info</code> · <code>trigger_ops</code></td></tr>
+      <tr><td><strong>Input</strong></td><td>/dev/input/eventX</td><td>input_dev · handler（evdev）</td><td>无 ops 表：能力位 + <code>input_report_*</code></td></tr>
+      <tr><td><strong>TTY/UART</strong></td><td>/dev/ttyS* · termios</td><td>tty_driver · tty_port · uart_port</td><td><code>uart_ops</code> · <code>tty_operations</code></td></tr>
+      <tr><td><strong>I2C</strong></td><td>/dev/i2c-X · sysfs</td><td>adapter · client · driver</td><td><code>i2c_algorithm</code> · <code>i2c_driver</code></td></tr>
+      <tr><td><strong>SPI</strong></td><td>/dev/spidevX.Y</td><td>spi_controller · spi_device</td><td><code>transfer_one</code> · <code>spi_driver</code></td></tr>
+      <tr><td><strong>GPIO/pinctrl</strong></td><td>gpiod API · sysfs</td><td>gpiochip · pinmux · pinconf</td><td><code>pinctrl_ops</code> · <code>pinmux_ops</code> · <code>gpio_chip</code></td></tr>
+      <tr><td><strong>USB Host</strong></td><td>class 设备节点</td><td>usbcore · urb · HCD</td><td><code>usb_driver</code>（id_table + probe）</td></tr>
+      <tr><td><strong>USB Gadget</strong></td><td>configfs</td><td>composite · function · UDC</td><td><code>usb_gadget_driver</code> · <code>usb_function</code></td></tr>
+      <tr><td><strong>MMC/SDIO</strong></td><td>/dev/mmcblkX</td><td>mmc_host · mmc_card</td><td><code>mmc_host_ops</code> · <code>sdio_driver</code></td></tr>
+      <tr><td><strong>网络</strong></td><td>socket</td><td>net_device · NAPI · PHY</td><td><code>net_device_ops</code> · <code>ethtool_ops</code></td></tr>
+      <tr><td><strong>WiFi</strong></td><td>nl80211（iw/wpa_supplicant）</td><td>cfg80211 · mac80211</td><td><code>cfg80211_ops</code>（softMAC 用 <code>ieee80211_ops</code>）</td></tr>
+      <tr><td><strong>CAN</strong></td><td>socket(PF_CAN)</td><td>can_priv · bittiming</td><td><code>can_priv</code>（do_set_bittiming/start_xmit）</td></tr>
+      <tr><td><strong>clk/regulator</strong></td><td>kernel API</td><td>clk core · regulator core</td><td><code>clk_ops</code> · <code>regulator_ops</code></td></tr>
+      <tr><td><strong>DVFS/thermal</strong></td><td>sysfs</td><td>cpufreq · devfreq · OPP · thermal zone</td><td><code>cpufreq_driver</code> · <code>thermal_zone_device_ops</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ============ S2 ============ -->
+<section id="s2">
+  <h2><span class="num">2</span>驱动模型基础（所有子系统的地基）</h2>
+
+  <div class="sub">
+    <div class="head"><h3>2.1 字符设备</h3><div class="one">定位：最原始的"用户态 ↔ 内核"通道，`/dev/xxx` 的底层；V4L2/IIO/MPP 最终都落在字符设备上</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · 字符设备</div>
+        <div class="srow l-u"><div class="sl">用户接口</div><div class="sm">open / read / write / ioctl / mmap / poll（/dev/xxx）</div></div>
+        <div class="srow l-a"><div class="sl">VFS</div><div class="sm">file_operations 分发 · 权限与引用计数</div></div>
+        <div class="srow l-c"><div class="sl">字符设备核心</div><div class="sm">cdev · dev_t（主/次设备号）· class（udev 据此建节点）</div></div>
+        <div class="srow l-d"><div class="sl">驱动实现</div><div class="sm">fops 回调 · copy_to/from_user · 并发控制 · 等待队列</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">设备 / 寄存器 / DMA</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>file_operations</code></div>
+      <div class="level"><span class="lv lv-1">扫盲</span><div class="txt">用户态 <code>open/read/write/ioctl/mmap</code> 一个设备节点，内核里对应一个 <code>struct file_operations</code>。设备号 = 主设备号（哪个驱动）+ 次设备号（第几个实例）。</div></div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li>注册：<code>alloc_chrdev_region()</code> 拿设备号 → <code>cdev_init()</code> + <code>cdev_add()</code>；或 <code>register_chrdev()</code>（老接口，一主设备号全占）</li>
+          <li>节点由 udev/mdev 按 sysfs 信息自动创建（class_create + device_create）</li>
+          <li><code>ioctl</code> 命令用 <code>_IO/_IOR/_IOW/_IOWR</code> 编码（方向+size+type+nr），避免命令冲突</li>
+          <li>用户指针必须 <code>copy_from_user()/copy_to_user()</code>，不能直接解引用</li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li><strong>mmap 三条路</strong>：<code>remap_pfn_range</code>（物理页直映射）、<code>dma_mmap_coherent</code>（DMA 一致性内存）、DMA-BUF import；映射长度必须是页对齐的整数倍</li>
+          <li>并发三件套：<code>mutex</code>（可睡眠的长临界区）· <code>spinlock</code>（中断上下文）· <code>wait_event</code>（阻塞等待，配合 poll）</li>
+          <li><code>poll/select</code> 的实现：<code>poll_wait(file, &wq, wait)</code> + 事件就绪时 <code>wake_up_interruptible</code>，否则应用永远等不到</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题 ①：read 偶尔返回 -EFAULT</div>
+        <div class="row"><b>根因</b>：copy_to_user 的目标地址没检查；或 copy 期间用户 buffer 被 munmap（长拷贝要处理）；或走了 <code>__user</code> 直传</div>
+        <div class="row fix"><b>定位</b>：内核开 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code>/KASAN；用 strace 看返回值和地址；检查 copy 是否在持有 spinlock 时睡眠</div>
+      </div>
+      <div class="prob">
+        <div class="t">典型问题 ②：设备节点权限/不存在</div>
+        <div class="row"><b>根因</b>：udev 规则缺失、class 没注册、rootfs 只读、或 mdev 未配置</div>
+        <div class="row fix"><b>定位</b>：<code>cat /proc/devices</code> 看设备号在不在 → <code>ls /sys/class/xxx</code> 看 sysfs → 手动 <code>mknod</code> 验证</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub">
+    <div class="head"><h3>2.2 platform 总线与设备树</h3><div class="one">定位：SoC 内部"无总线可枚举"的设备（控制器、GPIO、I2C 控制器本身）的虚拟总线；Rockchip/i.MX 90% 的驱动挂这里</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · 设备模型与 platform</div>
+        <div class="srow l-u"><div class="sl">设备描述</div><div class="sm">DTS 节点：compatible / reg / interrupts / clocks / resets</div></div>
+        <div class="srow l-a"><div class="sl">设备生成</div><div class="sm">of_platform_populate → platform_device</div></div>
+        <div class="srow l-c"><div class="sl">总线匹配</div><div class="sm">platform_bus.match：of_match_table / id_table</div></div>
+        <div class="srow l-d"><div class="sl">驱动核心</div><div class="sm">driver.probe / remove · devres 自动释放资源</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">SoC 内部控制器与外设</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>platform_driver.probe/remove</code> · <code>of_match_table</code></div>
+      <div class="diagram">
+        <svg viewBox="0 0 980 190" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,-apple-system,'PingFang SC','Noto Sans CJK SC',sans-serif">
+          <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8A94A6"/></marker></defs>
+          <rect x="14" y="60" width="150" height="64" rx="10" fill="#EEF0F3"/>
+          <text x="89" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1F2C40">DTS 节点</text>
+          <text x="89" y="105" text-anchor="middle" font-size="11" fill="#7A8394">compatible = "vendor,chip"</text>
+
+          <rect x="196" y="60" width="160" height="64" rx="10" fill="#E8F0F9"/>
+          <text x="276" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1E4E85">device 注册</text>
+          <text x="276" y="105" text-anchor="middle" font-size="11" fill="#4A6B96">of_platform_populate</text>
+
+          <rect x="388" y="60" width="150" height="64" rx="10" fill="#FDF0E6" stroke="#F08136" stroke-width="1.5"/>
+          <text x="463" y="86" text-anchor="middle" font-size="12.5" font-weight="800" fill="#B05B18">bus match</text>
+          <text x="463" y="105" text-anchor="middle" font-size="11" fill="#8A5B14">of_match_table / id_table</text>
+
+          <rect x="570" y="60" width="150" height="64" rx="10" fill="#E8F3ED"/>
+          <text x="645" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1E5C40">driver.probe()</text>
+          <text x="645" y="105" text-anchor="middle" font-size="11" fill="#3E7A5E">解析资源 · 初始化硬件</text>
+
+          <rect x="752" y="60" width="214" height="64" rx="10" fill="#F0EBFA"/>
+          <text x="859" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="#6B46C1">注册子系统接口</text>
+          <text x="859" y="105" text-anchor="middle" font-size="11" fill="#7C5CC4">video_device / net_device / input_dev …</text>
+
+          <line x1="164" y1="92" x2="192" y2="92" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a2)"/>
+          <line x1="356" y1="92" x2="384" y2="92" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a2)"/>
+          <line x1="538" y1="92" x2="566" y2="92" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a2)"/>
+          <line x1="720" y1="92" x2="748" y2="92" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a2)"/>
+          <text x="14" y="168" font-size="11" fill="#9AA1AE">匹配失败 → probe 不跑；依赖未就绪 → 返回 -EPROBE_DEFER（517）→ 稍后重试；devm_* 管理的资源在 remove 时自动释放</text>
+        </svg>
+        <div class="cap">图 2 · probe 生命周期：DTS → device → match → probe → 注册子系统接口</div>
+      </div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li><code>platform_driver.probe(struct platform_device *pdev)</code>：用 <code>platform_get_resource()</code> / <code>platform_get_irq()</code> 取寄存器基址、中断；<code>devm_kzalloc/devm_clk_get/devm_regulator_get</code> 自动管理生命周期</li>
+          <li>多实例靠 DT 节点 + <code>&pdev-&gt;dev</code> 区分；同 IP 多编号用 <code>of_alias</code>/reg 判断</li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li><strong>-EPROBE_DEFER（517）</strong>：依赖的 clk/regulator/gpio/其他设备还没注册 → 返回它，驱动核心会重试。<strong>常见坑</strong>：probe 里过早访问依赖、或依赖链成环 → 永远 defer，dmesg 刷 "deferred probe pending"</li>
+          <li>probe 顺序不可控：不要假设 A 先于 B，用 defer 或 async probe</li>
+          <li>remove/suspend 顺序与关流：关流必须比释放资源早（先停 DMA 再关时钟）</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题①：驱动加载了但 probe 没跑</div>
+        <div class="row"><b>根因</b>：DT compatible 拼错、status="disabled"、或模块没装</div>
+        <div class="row fix"><b>定位</b>：<code>dmesg | grep -i probe</code>；<code>ls /sys/bus/platform/drivers/&lt;drv&gt;/</code> 看绑定；<code>cat /proc/device-tree/.../compatible</code></div>
+      </div>
+      <div class="prob">
+        <div class="t">典型问题②：外设偶尔"没上电/没时钟"就访问寄存器 → 内核 hang 或 oops</div>
+        <div class="row"><b>根因</b>：clk/regulator 没 enable 就读写寄存器；Rockchip 上表现为总线挂死（wait for ack timeout）</div>
+        <div class="row fix"><b>定位</b>：先 <code>cat /sys/kernel/debug/clk/clk_summary</code>；驱动里给寄存器访问包 <code>pm_runtime_get_sync()</code> / clk_prepare_enable</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub">
+    <div class="head"><h3>2.3 中断 / 并发 / DMA</h3><div class="one">定位：驱动里 90% 的疑难杂症都在这三件事上</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · 中断处理</div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">外设 IRQ 线 → GIC</div></div>
+        <div class="srow l-c"><div class="sl">中断控制器</div><div class="sm">irqchip（GIC）· irq domain（DT 中断号映射）</div></div>
+        <div class="srow l-a"><div class="sl">中断核心</div><div class="sm">request_irq / request_threaded_irq · 上下半部分流</div></div>
+        <div class="srow l-d"><div class="sl">驱动处理</div><div class="sm">hardirq handler → threaded / workqueue / tasklet</div></div>
+        <div class="srow l-s"><div class="sl">同步原语</div><div class="sm">spinlock · mutex · atomic · completion · RCU</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>irq_handler_t</code> · <code>threaded_fn</code></div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li><strong>中断半分</strong>：上半部（快速读状态、清中断、唤醒）→ 下半部（threaded IRQ / tasklet / workqueue 干重活）。<code>request_threaded_irq()</code> 直接给线程化</li>
+          <li><strong>并发原语</strong>：mutex（可睡）、spinlock（不可睡）、RCU（读多写少）、atomic、completion（一次性事件）</li>
+          <li><strong>DMA</strong>：<code>dma_map_sg / dma_sync_sg_for_cpu/device</code>；一致性 vs 流式；<code>dma_alloc_coherent</code>（长期缓冲）vs <code>dma_alloc_attrs</code></li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li>中断上下文不能睡（mutex/msleep/copy_to_user 都不行）；<code>in_interrupt()/in_atomic()</code> 可自检</li>
+          <li>中断风暴：电平触发没清状态 → CPU 100%；用 <code>/proc/interrupts</code> 看计数增速</li>
+          <li>DMA 一致性：非一致性架构（ARM 通常硬件一致性，但有些外设走 non-coherent）→ 少了 sync 会出现"偶发读到旧数据"</li>
+          <li>自旋锁里再调可能睡的 API → <code>BUG: sleeping function called from invalid context</code>（scheduling while atomic）</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题：偶发卡死，dmesg 有 "BUG: scheduling while atomic"</div>
+        <div class="row"><b>根因</b>：持 spinlock 调了可睡函数（kmalloc GFP_KERNEL、msleep、mutex_lock）</div>
+        <div class="row fix"><b>定位</b>：call trace 直接指到函数；开 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 会打印 sleep 点和持锁点</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S3 ============ -->
+<section id="s3">
+  <h2><span class="num">3</span>V4L2：视频采集与编解码的中枢</h2>
+  <div class="sub">
+    <div class="head"><h3>3.1 框架全貌</h3><div class="one">定位：所有摄像头/视频采集/硬件编解码的框架；对上暴露 /dev/videoX /dev/v4l-subdevX，对下管理 sensor/ISP/CSI 的整条 pipeline</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · V4L2</div>
+        <div class="srow l-u"><div class="sl">用户接口</div><div class="sm">/dev/videoX（ioctl 流）· /dev/mediaX（拓扑）· /dev/v4l-subdevX（控制）</div></div>
+        <div class="srow l-c"><div class="sl">核心对象</div><div class="sm"><b>v4l2_device</b>（根）· <b>video_device</b>（数据出口）· <b>v4l2_subdev</b>（硬件单元）· <b>v4l2_ctrl</b>（控制）· <b>v4l2_async</b>（异步绑定）</div></div>
+        <div class="srow l-s"><div class="sl">数据通路</div><div class="sm"><b>videobuf2</b>：queue · memops（mmap / userptr / dmabuf）· buffer 状态机</div></div>
+        <div class="srow l-s"><div class="sl">拓扑描述</div><div class="sm"><b>media controller</b>：entity · pad · link（media-ctl -p 可视）</div></div>
+        <div class="srow l-d"><div class="sl">驱动实现</div><div class="sm">sensor subdev（I2C 控制）· CSI/DPHY · ISP · bridge</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">Sensor · SerDes · MIPI PHY · ISP</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>v4l2_subdev_ops</code>（core/tuner/audio/video/vbi/ir/sensor/pad 八成员）· <code>v4l2_ioctl_ops</code> · <code>vb2_ops</code> · <code>v4l2_ctrl_ops</code></div>
+      <div class="diagram">
+        <svg viewBox="0 0 980 250" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,-apple-system,'PingFang SC','Noto Sans CJK SC',sans-serif">
+          <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8A94A6"/></marker></defs>
+          <rect x="14" y="92" width="132" height="58" rx="10" fill="#EEF0F3"/>
+          <text x="80" y="117" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1F2C40">用户态</text>
+          <text x="80" y="135" text-anchor="middle" font-size="11" fill="#7A8394">v4l2-ctl / 应用</text>
+
+          <rect x="178" y="80" width="170" height="82" rx="10" fill="#E8F0F9"/>
+          <text x="263" y="104" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1E4E85">video_device</text>
+          <text x="263" y="122" text-anchor="middle" font-size="11" fill="#4A6B96">/dev/videoX</text>
+          <text x="263" y="140" text-anchor="middle" font-size="11" fill="#4A6B96">vb2_queue（buffer）</text>
+
+          <rect x="380" y="80" width="176" height="82" rx="10" fill="#FDF0E6" stroke="#F08136" stroke-width="1.5"/>
+          <text x="468" y="104" text-anchor="middle" font-size="12.5" font-weight="800" fill="#B05B18">Media Controller</text>
+          <text x="468" y="122" text-anchor="middle" font-size="11" fill="#8A5B14">entity · pad · link</text>
+          <text x="468" y="140" text-anchor="middle" font-size="11" fill="#8A5B14">media-ctl 看拓扑</text>
+
+          <rect x="588" y="30" width="160" height="54" rx="10" fill="#E8F3ED"/>
+          <text x="668" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="#1E5C40">Sensor subdev</text>
+          <text x="668" y="70" text-anchor="middle" font-size="10.5" fill="#3E7A5E">I2C 控制 + MIPI 输出</text>
+
+          <rect x="588" y="96" width="160" height="54" rx="10" fill="#E8F3ED"/>
+          <text x="668" y="118" text-anchor="middle" font-size="12" font-weight="700" fill="#1E5C40">MIPI CSI / DPHY</text>
+          <text x="668" y="136" text-anchor="middle" font-size="10.5" fill="#3E7A5E">subdev（平台驱动）</text>
+
+          <rect x="588" y="162" width="160" height="54" rx="10" fill="#E8F3ED"/>
+          <text x="668" y="184" text-anchor="middle" font-size="12" font-weight="700" fill="#1E5C40">ISP subdev</text>
+          <text x="668" y="202" text-anchor="middle" font-size="10.5" fill="#3E7A5E">3A / pipeline</text>
+
+          <rect x="780" y="92" width="186" height="62" rx="10" fill="#F0EBFA"/>
+          <text x="873" y="116" text-anchor="middle" font-size="12" font-weight="700" fill="#6B46C1">v4l2-subdev.c 统一接口</text>
+          <text x="873" y="135" text-anchor="middle" font-size="10.5" fill="#7C5CC4">core/video/pad/sensor ops</text>
+
+          <line x1="146" y1="121" x2="174" y2="121" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a3)"/>
+          <line x1="348" y1="121" x2="376" y2="121" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a3)"/>
+          <line x1="556" y1="100" x2="584" y2="60" stroke="#8A94A6" stroke-width="1.4" marker-end="url(#a3)"/>
+          <line x1="556" y1="121" x2="584" y2="121" stroke="#8A94A6" stroke-width="1.4" marker-end="url(#a3)"/>
+          <line x1="556" y1="142" x2="584" y2="186" stroke="#8A94A6" stroke-width="1.4" marker-end="url(#a3)"/>
+          <text x="14" y="238" font-size="11" fill="#9AA1AE">数据流：Sensor → CSI → ISP → DMA（vb2 buffer）→ /dev/videoX；控制流：I2C subdev ops（s_stream / set_fmt / ctrl）</text>
+        </svg>
+        <div class="cap">图 3 · V4L2 双层结构：video_device 管数据出口，subdev + media controller 管硬件拓扑</div>
+      </div>
+      <div class="level"><span class="lv lv-1">扫盲</span><div class="txt">一个摄像头 = 若干 subdev（sensor、CSI、ISP）+ 一个 video_device；应用用 ioctl 流：<code>VIDIOC_REQBUFS → QBUF → STREAMON → DQBUF → QBUF…</code>，buffer 状态机由 vb2 管理。</div></div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li><code>v4l2_subdev_ops</code> 八个成员：core / tuner / audio / video / vbi / ir / sensor / pad（本地源码核实）</li>
+          <li>控制走 <code>v4l2_ctrl_handler</code>（曝光/增益），不是自定义 ioctl</li>
+          <li>异步绑定 <code>v4l2-async</code>：sensor 和主设备注册顺序不确定，用 <code>v4l2_async_register_subdev</code> 等齐全再建 pipeline</li>
+          <li>DTS 描述链路：<code>remote-endpoint</code> 指向下一跳，media controller 据此建 link</li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li><strong>buffer 生命周期</strong>：vb2 有 mmap/userptr/dmabuf 三种模式；STREAMOFF 才能全释放；提前 free → UAF</li>
+          <li><strong>格式协商</strong>：格式不一致会 <code>-EINVAL</code>，要靠 <code>media-ctl -p</code> 逐跳核对 format/尺寸</li>
+          <li><strong>stateful / stateless M2M</strong>：stateful 驱动解析码流；stateless 用户态解析 + Request API（详见编解码笔记）</li>
+          <li>性能：多路并发要算 DDR 带宽和 buffer 深度，不是拍脑袋</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题①：STREAMON 成功但 DQBUF 超时</div>
+        <div class="row"><b>根因</b>：中断没来（sensor 没出流/时钟没给）、vb2 done 没调用、或 DQBUF 前没 QBUF 足够的 buffer</div>
+        <div class="row fix"><b>定位</b>：<code>v4l2-ctl --stream-mmap --verbose</code>；<code>cat /proc/interrupts</code> 看 CSI 中断；<code>media-ctl -p</code> 看 link 是否 enabled</div>
+      </div>
+      <div class="prob">
+        <div class="t">典型问题②：sensor probe 一直 deferred</div>
+        <div class="row"><b>根因</b>：MCLK/regulator/GPIO 依赖没就绪，或 reset 时序不对导致 I2C 不通</div>
+        <div class="row fix"><b>定位</b>：<code>dmesg | grep deferred</code>；i2cdetect 看地址；示波器量 MCLK 和 reset 电平</div>
+      </div>
+      <div class="prob">
+        <div class="t">典型问题③：多摄丢帧</div>
+        <div class="row"><b>根因</b>：DDR 带宽、buffer 深度不足、DMA burst 太大、或 ISP 负载</div>
+        <div class="row fix"><b>定位</b>：先算带宽账；vb2 buffer 加深度；<code>/sys/kernel/debug/dma_buf/bufinfo</code> 看占用</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S4 ============ -->
+<section id="s4">
+  <h2><span class="num">4</span>DRM / KMS：显示链路的正确姿势</h2>
+  <div class="sub">
+    <div class="head"><h3>4.1 对象模型与原子提交</h3><div class="one">定位：现代显示框架；/dev/dri/cardX；取代 fbdev，负责多图层合成、多屏、VBlank、热插拔</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · DRM / KMS</div>
+        <div class="srow l-u"><div class="sl">用户接口</div><div class="sm">/dev/dri/cardX（modeset）· renderD*（渲染）· libdrm</div></div>
+        <div class="srow l-a"><div class="sl">DRM core</div><div class="sm">drm_device · drm_file · ioctl 分发</div></div>
+        <div class="srow l-c"><div class="sl">KMS</div><div class="sm">crtc · plane · encoder · connector · property · atomic state</div></div>
+        <div class="srow l-s"><div class="sl">内存</div><div class="sm">GEM（显存管理）· PRIME（DMA-BUF 导入导出）</div></div>
+        <div class="srow l-s"><div class="sl">辅助</div><div class="sm">drm_bridge · drm_panel · fbdev 兼容层 · writeback</div></div>
+        <div class="srow l-d"><div class="sl">驱动</div><div class="sm">VOP / DSI / HDMI / DP 控制器驱动</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">显示控制器 · PHY · Panel</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>drm_crtc_helper_funcs</code> · <code>drm_plane_helper_funcs</code> · <code>drm_connector_funcs</code> · <code>drm_bridge_funcs</code></div>
+      <div class="diagram">
+        <svg viewBox="0 0 980 230" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,-apple-system,'PingFang SC','Noto Sans CJK SC',sans-serif">
+          <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8A94A6"/></marker></defs>
+          <rect x="14" y="30" width="150" height="62" rx="10" fill="#EEF0F3"/>
+          <text x="89" y="55" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1F2C40">Framebuffer</text>
+          <text x="89" y="74" text-anchor="middle" font-size="10.5" fill="#7A8394">DMA-BUF / GEM 内存</text>
+
+          <rect x="196" y="30" width="150" height="62" rx="10" fill="#E8F3ED"/>
+          <text x="271" y="55" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1E5C40">Plane</text>
+          <text x="271" y="74" text-anchor="middle" font-size="10.5" fill="#3E7A5E">图层（硬件合成层）</text>
+
+          <rect x="378" y="30" width="150" height="62" rx="10" fill="#FDF0E6" stroke="#F08136" stroke-width="1.5"/>
+          <text x="453" y="55" text-anchor="middle" font-size="12.5" font-weight="800" fill="#B05B18">CRTC</text>
+          <text x="453" y="74" text-anchor="middle" font-size="10.5" fill="#8A5B14">扫描控制器（=VOP/VP）</text>
+
+          <rect x="560" y="30" width="150" height="62" rx="10" fill="#E8F0F9"/>
+          <text x="635" y="55" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1E4E85">Encoder</text>
+          <text x="635" y="74" text-anchor="middle" font-size="10.5" fill="#4A6B96">信号编码（DSI/HDMI 控制器）</text>
+
+          <rect x="742" y="30" width="150" height="62" rx="10" fill="#F0EBFA"/>
+          <text x="817" y="55" text-anchor="middle" font-size="12.5" font-weight="700" fill="#6B46C1">Connector</text>
+          <text x="817" y="74" text-anchor="middle" font-size="10.5" fill="#7C5CC4">输出口（屏/HDMI/可热插拔）</text>
+
+          <line x1="164" y1="61" x2="192" y2="61" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a4)"/>
+          <line x1="346" y1="61" x2="374" y2="61" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a4)"/>
+          <line x1="528" y1="61" x2="556" y2="61" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a4)"/>
+          <line x1="710" y1="61" x2="738" y2="61" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a4)"/>
+
+          <rect x="196" y="126" width="450" height="62" rx="10" fill="#FBEAE8"/>
+          <text x="421" y="151" text-anchor="middle" font-size="12.5" font-weight="700" fill="#9B2C1F">Atomic Commit</text>
+          <text x="421" y="170" text-anchor="middle" font-size="10.5" fill="#B03A2E">drmModeAtomicCommit：一次提交所有对象状态，check 失败整体回滚</text>
+          <rect x="680" y="126" width="212" height="62" rx="10" fill="#E8F0F9"/>
+          <text x="786" y="151" text-anchor="middle" font-size="12" font-weight="700" fill="#1E4E85">VBlank / PageFlip</text>
+          <text x="786" y="170" text-anchor="middle" font-size="10.5" fill="#4A6B96">drmModePageFlip + vblank event 防撕裂</text>
+
+          <text x="14" y="220" font-size="11" fill="#9AA1AE">多屏 = 多套 connector/encoder/crtc；bridge/panel 描述"编码器之后到屏"的链路（DSI→bridge→panel）</text>
+        </svg>
+        <div class="cap">图 4 · DRM 对象模型：Framebuffer → Plane → CRTC → Encoder → Connector，原子提交一次生效</div>
+      </div>
+      <div class="level"><span class="lv lv-1">扫盲</span><div class="txt">屏不亮先看三件事：<code>modetest -M rockchip -c</code> 看 connector 状态、crtc 是否绑上、plane 是否有内容。fbdev（/dev/fb0）是兼容层，新代码用 DRM。</div></div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li>对象关系：connector（屏/口）→ encoder（信号编码）→ crtc（扫描控制器 VOP/VP）→ plane（图层）→ framebuffer（内存）</li>
+          <li><code>drm_bridge</code>/<code>drm_panel</code>：DSI 之后还有转换芯片/panel 时用链式 bridge</li>
+          <li>DMA-BUF：<code>drm_gem_prime_import</code> 把 camera/解码 buffer 直接当 fb 用（零拷贝显示）</li>
+          <li>热插拔：HDMI 的 HPD 中断 → 读 EDID → 更新 connector 状态</li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li>原子提交的 check 阶段会算带宽/时钟，失败返回 <code>-EINVAL/-EBUSY</code>；要看 kernel log 找根因</li>
+          <li>VOP2 多屏：VP 资源有限，plane 分配策略决定能不能双屏满帧</li>
+          <li>PLL 高温漂移、panel 上电时序、EDID 未读完就 mode set —— 三个经典显示坑</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题①：冷启动白屏/黑屏，重启就好</div>
+        <div class="row"><b>根因</b>：panel 上电时序（背光早于初始化完成）、DSI 时序与 datasheet 偏差、或 clk 没 enable</div>
+        <div class="row fix"><b>定位</b>：<code>cat /sys/kernel/debug/dri/0/summary</code> 看 CRTC/plane 状态；示波器量 DSI 时钟与背光使能时序</div>
+      </div>
+      <div class="prob">
+        <div class="t">典型问题②：画面撕裂</div>
+        <div class="row"><b>根因</b>：应用不等 VBlank 就换 fb（非原子提交/直接写 fb）</div>
+        <div class="row fix"><b>定位</b>：改用 <code>drmModePageFlip</code> + vblank event，或 <code>drmModeAtomicCommit</code> 单次提交全部 plane</div>
+      </div>
+      <div class="prob">
+        <div class="t">典型问题③：双屏时副屏 30fps/闪</div>
+        <div class="row"><b>根因</b>：两路共用时钟源互相拖累；或 plane 分配把带宽吃满</div>
+        <div class="row fix"><b>定位</b>：查 VOP/VP 分配和 DCLK；按"分辨率 × 缩放需求"重排 plane</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S5 ============ -->
+<section id="s5">
+  <h2><span class="num">5</span>IIO 与 Input：传感器与输入设备</h2>
+  <div class="grid-2">
+    <div class="sub" style="margin-bottom:0">
+      <div class="head"><h3>5.1 IIO 子系统</h3><div class="one">定位：ADC/IMU/光感等"传感器读数"的标准框架；sysfs 暴露 raw/scale/offset</div></div>
+      <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · IIO</div>
+        <div class="srow l-u"><div class="sl">用户接口</div><div class="sm">sysfs（in_*_raw / scale / offset）· /dev/iio:deviceX（buffer）· 事件 fd</div></div>
+        <div class="srow l-a"><div class="sl">核心</div><div class="sm">iio_dev · iio_info · channel 描述（scan index）</div></div>
+        <div class="srow l-s"><div class="sl">数据通路</div><div class="sm">iio_buffer · kfifo · trigger（hrtimer / 硬件 IRQ）· watermark</div></div>
+        <div class="srow l-d"><div class="sl">驱动</div><div class="sm">sensor 寄存器 / 量程 / ODR 配置</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">IMU · ADC · 光感</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>iio_info</code>（read_raw/write_raw）· <code>iio_trigger_ops</code> · <code>iio_buffer_setup_ops</code></div>
+        <div class="level"><span class="lv lv-1">扫盲</span><div class="txt">一个 IIO 设备 = 若干 channel（accel_x/y/z、gyro_x…）+ 触发源 + 可选 buffer。读法：<code>cat /sys/bus/iio/devices/iio:deviceX/in_accel_x_raw</code>。</div></div>
+        <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+          <ul>
+            <li>三种数据路径：sysfs 单次读（慢）· 触发缓冲（<code>/dev/iio:deviceX</code>，高频）· 事件（阈值中断）</li>
+            <li>触发源：硬件中断 / hrtimer / 外部触发；buffer watermark 决定何时唤醒用户</li>
+          </ul>
+        </div></div>
+        <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+          <ul>
+            <li>高 ODR 下 FIFO 溢出：watermark + 短 ISR + DMA（BMI270 2KB FIFO 的经典坑）</li>
+            <li>时间戳精度：软件触发抖动大，算法侧要求高就用硬件帧时间戳/触发</li>
+            <li>scale 单位写错 → 姿态解算全错；零偏/温漂要校准</li>
+          </ul>
+        </div></div>
+        <div class="prob">
+          <div class="t">典型问题：采样率上不去 / 丢样本</div>
+          <div class="row"><b>根因</b>：sysfs 轮询太慢、FIFO 溢出、或 ODR 配置被 sensor 内部钳制</div>
+          <div class="row fix"><b>定位</b>：开 IIO buffer + watermark；读 sensor 状态寄存器确认实际 ODR</div>
+        </div>
+      </div>
+    </div>
+    <div class="sub" style="margin-bottom:0">
+      <div class="head"><h3>5.2 Input 子系统</h3><div class="one">定位：键盘/触摸/按键/摇杆；/dev/input/eventX</div></div>
+      <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · Input</div>
+        <div class="srow l-u"><div class="sl">用户接口</div><div class="sm">/dev/input/eventX（evdev）· /dev/input/jsX</div></div>
+        <div class="srow l-a"><div class="sl">handler</div><div class="sm">evdev · joydev · libinput</div></div>
+        <div class="srow l-c"><div class="sl">核心</div><div class="sm">input_dev · input core · 事件分发</div></div>
+        <div class="srow l-d"><div class="sl">驱动</div><div class="sm">触摸 / 按键 / 编码器</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">TP · Key · 编码器</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：无 ops 表：<code>input_set_capability</code> 声明能力 + <code>input_report_*</code> / <code>input_sync</code> 上报</div>
+        <div class="level"><span class="lv lv-1">扫盲</span><div class="txt">驱动 <code>input_allocate_device → input_set_capability → input_register_device</code>，事件用 <code>input_event/input_report_abs/input_sync</code> 上报。</div></div>
+        <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+          <ul>
+            <li>MT Protocol B：每个手指一个 slot（<code>ABS_MT_SLOT</code>），上报"变化的手指"而不是全部重报</li>
+            <li><code>evtest</code> 逐点验证；<code>libinput debug-events</code> 看应用层收到的事件</li>
+          </ul>
+        </div></div>
+        <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+          <ul>
+            <li>按键抖动：中断+定时器消抖（不能靠纯轮询）</li>
+            <li>幽灵触摸：slot 没释放/坐标越界；MT-B 的 tracking ID 管理错误</li>
+            <li>输入事件丢：<code>evdev</code> buffer 满或应用不读</li>
+          </ul>
+        </div></div>
+        <div class="prob">
+          <div class="t">典型问题：触摸跳点/粘连</div>
+          <div class="row"><b>根因</b>：MT-B slot 错位、上报顺序违反协议、或 I2C 读数据时被中断打断读半帧</div>
+          <div class="row fix"><b>定位</b>：evtest 看 slot 序列；逻辑分析仪抓 I2C 读时序</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S6 ============ -->
+<section id="s6">
+  <h2><span class="num">6</span>TTY / 串口：最古老也最容易翻车</h2>
+  <div class="sub">
+    <div class="head"><h3>6.1 uart_driver / uart_port</h3><div class="one">定位：/dev/ttyS*、控制台、GPS/模组通信；Linux 里分两层：uart_driver（驱动）+ tty 层（线路规程 line discipline）</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · TTY / 串口</div>
+        <div class="srow l-u"><div class="sl">用户接口</div><div class="sm">/dev/ttyS* · termios · 线路规程（n_tty / ppp）</div></div>
+        <div class="srow l-a"><div class="sl">tty core</div><div class="sm">tty_driver · tty_port · flip buffer</div></div>
+        <div class="srow l-c"><div class="sl">uart 层</div><div class="sm">uart_driver · uart_port · uart_ops</div></div>
+        <div class="srow l-d"><div class="sl">控制器驱动</div><div class="sm">8250 / rockchip serial · DMA 通道</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">UART 控制器 · 收发器</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>uart_ops</code> · <code>tty_operations</code></div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li>驱动注册：<code>uart_register_driver()</code> + <code>uart_add_one_port()</code>；<code>uart_ops</code> 填 start_tx/stop_tx/set_termios</li>
+          <li>DMA vs PIO：高波特率/大流量必须开 DMA，否则 CPU 被中断淹没</li>
+          <li>termios：波特率、数据位、校验、流控（RTS/CTS 硬件流控是防丢字节的关键）</li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li>RX 溢出（overrun）：FIFO 满 + 中断延迟高 → 丢字节；对策：DMA + 流控 + 提高中断优先级</li>
+          <li>粘包/拆包：UART 无帧边界，应用层必须按协议头+长度解析（指纹/模组通信的经典坑）</li>
+          <li>console 抢占：<code>console=ttyS2</code> 时该口不能给应用用；<code>/proc/tty/driver</code> 可查</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题：115200 下偶发丢字节</div>
+        <div class="row"><b>根因</b>：无硬件流控 + 中断延迟（高负载）；或线缆/电平问题</div>
+        <div class="row fix"><b>定位</b>：逻辑分析仪抓 TX/RX 对比（确认丢在线上还是软件）；开 DMA；<code>cat /proc/tty/driver/serial</code> 看 overrun 计数</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S7 ============ -->
+<section id="s7">
+  <h2><span class="num">7</span>I2C / SPI / GPIO / pinctrl</h2>
+  <div class="grid-2">
+    <div class="sub" style="margin-bottom:0">
+      <div class="head"><h3>7.1 I2C</h3><div class="one">定位：低速控制总线（sensor 寄存器、TP、PMIC）；两线：SCL/SDA</div></div>
+      <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · I2C</div>
+        <div class="srow l-u"><div class="sl">用户接口</div><div class="sm">/dev/i2c-X（i2c-dev）· sysfs · i2cdetect</div></div>
+        <div class="srow l-c"><div class="sl">i2c core</div><div class="sm">adapter · client · driver · 总线匹配</div></div>
+        <div class="srow l-a"><div class="sl">传输算法</div><div class="sm">i2c_algorithm：master_xfer / smbus_xfer</div></div>
+        <div class="srow l-d"><div class="sl">驱动</div><div class="sm">控制器驱动（RK I2C）+ 从设备驱动（sensor / TP / PMIC）</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">SCL / SDA · 从设备</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>i2c_algorithm</code> · <code>i2c_driver.probe</code></div>
+        <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+          <ul>
+            <li>三层：i2c_adapter（控制器）→ i2c_client（设备）→ i2c_driver（驱动）</li>
+            <li>传输：<code>i2c_transfer()</code>（原始 msg 数组）、<code>i2c_smbus_read_byte_data()</code>（常用寄存器读写）</li>
+            <li>工具：<code>i2cdetect -y -r 0</code> 扫描地址；<code>i2cget/i2cset</code> 读写寄存器</li>
+          </ul>
+        </div></div>
+        <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+          <ul>
+            <li><strong>总线卡死</strong>：从设备把 SDA 拉低不放 → 整条总线挂死。恢复：切 GPIO，bit-bang 9 个 SCL 时钟迫使从机释放</li>
+            <li>clock stretching：从机拉低 SCL 延长传输，控制器要支持</li>
+            <li>多从机地址冲突/改址广播影响其他链路（GMSL SerDes 客户定制常见）</li>
+          </ul>
+        </div></div>
+        <div class="prob">
+          <div class="t">典型问题：i2cdetect 全部超时</div>
+          <div class="row"><b>根因</b>：SDA/SCL 上拉缺失、总线被拉死、或 pinctrl 复用没配</div>
+          <div class="row fix"><b>定位</b>：示波器看两根线电平；<code>i2c-gpio</code> 先把总线打通再切回控制器</div>
+        </div>
+      </div>
+    </div>
+    <div class="sub" style="margin-bottom:0">
+      <div class="head"><h3>7.2 SPI</h3><div class="one">定位：中高速设备（IMU、Flash、显示小屏、以太网 PHY 控制）</div></div>
+      <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · SPI</div>
+        <div class="srow l-u"><div class="sl">用户接口</div><div class="sm">/dev/spidevX.Y</div></div>
+        <div class="srow l-c"><div class="sl">spi core</div><div class="sm">controller · device · message / transfer</div></div>
+        <div class="srow l-d"><div class="sl">两层驱动</div><div class="sm">控制器驱动（transfer_one）+ 协议驱动（spi_driver）</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">SCLK / MOSI / MISO / CS</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>spi_controller.transfer_one</code> · <code>spi_driver.probe</code></div>
+        <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+          <ul>
+            <li>控制器：<code>spi_controller</code>（原 spi_master）；设备：<code>spi_device</code>，用 <code>spi_message/spi_transfer</code> 组包</li>
+            <li>四模式：CPOL/CPHA 组合 0–3；CS 由控制器或 GPIO 片选</li>
+            <li><code>spi_write_then_read()</code> 是最常见"读寄存器"用法</li>
+          </ul>
+        </div></div>
+        <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+          <ul>
+            <li>模式错 → 读回全 0/全 FF；CS 时序错 → 第一个字节丢</li>
+            <li><code>max_transfer_size</code> 限制：一次传输不能超过，超了要拆</li>
+            <li><code>spi_sync</code> 在中断上下文不能用（会睡），用 <code>spi_async</code></li>
+          </ul>
+        </div></div>
+        <div class="prob">
+          <div class="t">典型问题：IMU 偶发读回错误数据</div>
+          <div class="row"><b>根因</b>：SPI 时钟过高（超过 sensor 上限）、模式配错、或 CS 抖动</div>
+          <div class="row fix"><b>定位</b>：逻辑分析仪解码 SPI；降低 clock-frequency 对比</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="sub" style="margin-top:16px">
+    <div class="head"><h3>7.3 GPIO 与 pinctrl</h3><div class="one">定位：引脚复用（pinmux）+ 电平控制 + 中断；几乎所有外设的第一步</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · GPIO / pinctrl</div>
+        <div class="srow l-u"><div class="sl">消费接口</div><div class="sm">gpiod_get / set / get_irq · pinctrl_select_state</div></div>
+        <div class="srow l-a"><div class="sl">pinctrl core</div><div class="sm">pinmux（引脚复用）· pinconf（上下拉/驱动强度）· 状态机</div></div>
+        <div class="srow l-c"><div class="sl">gpio core</div><div class="sm">gpiochip · gpio 中断（gpio-irqchip）</div></div>
+        <div class="srow l-d"><div class="sl">驱动</div><div class="sm">pinctrl-rockchip · GPIO 控制器驱动</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">PIN 阵列</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>pinctrl_ops</code> · <code>pinmux_ops</code> · <code>pinconf_ops</code> · <code>gpio_chip</code></div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li>消费接口：<code>gpiod_get()/gpiod_set_value()/gpiod_get_irq()</code>；DT 里 <code>reset-gpios = &lt;&amp;gpioX N GPIO_ACTIVE_LOW&gt;</code></li>
+          <li>pinctrl：DT 子节点定义 pinmux（rk 用 <code>rockchip,pins</code>），驱动 <code>pinctrl_lookup_state</code> 切 default/sleep/idle</li>
+          <li>调试：<code>cat /sys/kernel/debug/pinctrl/pinctrl-rockchip-pinctrl/pinmux-pins</code> 看谁在用哪个脚</li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li><strong>pinmux 冲突</strong>：两个外设抢同一组 pin，DTS 都写 → 静默覆盖；要做冲突检测</li>
+          <li>GPIO 中断风暴：电平触发没清源 → CPU 100%；改边沿触发或清状态</li>
+          <li>上下拉配错 → I2C/中断线浮空误触发</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题：外设不工作，DTS 配了但没反应</div>
+        <div class="row"><b>根因</b>：pinctrl 默认状态没应用、或 regulator 没开、或 GPIO 方向没设</div>
+        <div class="row fix"><b>定位</b>：看 <code>pinmux-pins</code>；drivers 里 <code>pinctrl_select_state</code> 是否被调用；万用表量脚电平</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S8 ============ -->
+<section id="s8">
+  <h2><span class="num">8</span>USB：host 与 gadget 两条线</h2>
+  <div class="grid-2">
+    <div class="sub" style="margin-bottom:0">
+      <div class="head"><h3>8.1 USB Host</h3><div class="one">定位：接 U 盘/键鼠/camera（UVC）</div></div>
+      <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · USB Host</div>
+        <div class="srow l-u"><div class="sl">用户</div><div class="sm">class 驱动：uvcvideo / usb-storage / usbhid</div></div>
+        <div class="srow l-a"><div class="sl">usbcore</div><div class="sm">device / driver / urb · 配置与接口描述符</div></div>
+        <div class="srow l-c"><div class="sl">HCD</div><div class="sm">xhci / dwc3（主机控制器驱动）</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">USB 控制器 / 端口</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：class 驱动模型（usb_driver.probe/id_table）+ <code>urb</code> 提交</div>
+        <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+          <ul>
+            <li>控制器：xhci（USB3）/dwc2/dwc3（device+host）；UVC 摄像头走 <code>uvcvideo</code> 驱动，暴露 /dev/videoX</li>
+            <li><code>lsusb -t</code> 看拓扑；<code>dmesg | grep usb</code> 看枚举过程</li>
+          </ul>
+        </div></div>
+        <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+          <ul>
+            <li>枚举失败三板斧：供电（host 限流）、VBUS 检测、描述符（bLength 写错直接 fail）</li>
+            <li>自动挂起（autosuspend）导致设备偶发"消失"</li>
+            <li>UVC 带宽：等时传输占带宽，多个 UVC 摄像头同口会冲突</li>
+          </ul>
+        </div></div>
+        <div class="prob">
+          <div class="t">典型问题：USB camera 偶发不出图</div>
+          <div class="row"><b>根因</b>：带宽不足、供电不够、或 uvc 驱动枚举慢于应用</div>
+          <div class="row fix"><b>定位</b>：<code>dmesg | grep uvc</code>；<code>lsusb -t</code> 看 speed；换口/外供电对比</div>
+        </div>
+      </div>
+    </div>
+    <div class="sub" style="margin-bottom:0">
+      <div class="head"><h3>8.2 USB Gadget（设备模式）</h3><div class="one">定位：把板子做成 U 盘/串口/网卡/摄像头给 PC</div></div>
+      <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · USB Gadget</div>
+        <div class="srow l-u"><div class="sl">对端主机</div><div class="sm">PC 标准 class 驱动</div></div>
+        <div class="srow l-a"><div class="sl">gadget core</div><div class="sm">composite · configfs（/sys/kernel/config/usb_gadget）</div></div>
+        <div class="srow l-s"><div class="sl">function</div><div class="sm">acm（串口）· rndis / ecm（网卡）· mass_storage（U 盘）· uvc（摄像头）</div></div>
+        <div class="srow l-c"><div class="sl">UDC</div><div class="sm">设备控制器驱动（dwc3 等）</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">USB device 控制器</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>usb_gadget_driver</code>（bind/setup/disconnect）· <code>usb_function</code></div>
+        <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+          <ul>
+            <li>configfs：<code>/sys/kernel/config/usb_gadget/&lt;name&gt;</code> 配 idVendor/idProduct → 选 function（acm/rndis/mass_storage/uvc）→ 绑 UDC</li>
+            <li>常见功能：<code>g_serial</code>（调试串口）、<code>g_ether</code>（网卡）、<code>mass_storage</code>（U 盘）、UVC gadget</li>
+          </ul>
+        </div></div>
+        <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+          <ul>
+            <li>UDC 绑定失败：控制器没初始化/IP 核冲突（如 dual-role 切换）</li>
+            <li>枚举失败：描述符不一致、端点数量超限、供电</li>
+          </ul>
+        </div></div>
+        <div class="prob">
+          <div class="t">典型问题：PC 认不到设备</div>
+          <div class="row"><b>根因</b>：gadget 没 bind UDC、function 配置错、或描述符 bLength 错</div>
+          <div class="row fix"><b>定位</b>：<code>cat /sys/kernel/config/usb_gadget/*/UDC</code>；<code>dmesg | grep gadget</code></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S9 ============ -->
+<section id="s9">
+  <h2><span class="num">9</span>MMC / SDIO：存储与 WiFi 的物理层</h2>
+  <div class="sub">
+    <div class="head"><h3>9.1 块设备与 SDIO</h3><div class="one">定位：eMMC/SD 卡（存储）+ SDIO（WiFi/BT 模组）；Rockchip 上 SDIO WiFi 是标配</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · MMC / SDIO</div>
+        <div class="srow l-u"><div class="sl">用户</div><div class="sm">块设备 /dev/mmcblkX · SDIO function 驱动（WiFi/BT）</div></div>
+        <div class="srow l-c"><div class="sl">mmc core</div><div class="sm">mmc_host · mmc_card · mmc_ops</div></div>
+        <div class="srow l-a"><div class="sl">协议层</div><div class="sm">SD / MMC / SDIO 协议 · HS200/HS400 tuning</div></div>
+        <div class="srow l-d"><div class="sl">控制器驱动</div><div class="sm">dw_mmc / rockchip mmc</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">eMMC / SD 卡 / SDIO 模组</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>mmc_host_ops</code> · <code>sdio_driver</code></div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li>分层：<code>mmc_host</code>（控制器）→ <code>mmc_card</code>（卡）；块设备层：<code>mmc_blk</code> → /dev/mmcblkX</li>
+          <li>SDIO：卡上跑 function（WiFi/BT），<code>sdio_driver</code> 注册 func；<code>sdio_readb/writeb</code></li>
+          <li>高速模式：HS200/HS400 需要 tuning（DLL 校准）；SDIO 有 UHS-I</li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li>初始化失败：电压切换（1.8V/3.3V）、tuning 超时、CD（卡检测）脚接错</li>
+          <li>CRC 错误：信号完整性（走线、上拉、时钟相位）——<code>dmesg</code> 里的 <code>mmc: card CRC error</code></li>
+          <li>SDIO WiFi 固件加载失败：常见是供电时序/时钟没给就枚举 → 模组不响应</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题：SDIO WiFi 偶发扫描不到 AP / 固件加载失败</div>
+        <div class="row"><b>根因</b>：SDIO 时钟/供电时序、固件路径或权限、或驱动与固件版本不匹配</div>
+        <div class="row fix"><b>定位</b>：<code>dmesg | grep -i sdio\|brcm\|rtl</code>；确认 <code>/lib/firmware</code>；示波器看 CLK/CMD 波形</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S10 ============ -->
+<section id="s10">
+  <h2><span class="num">10</span>网络子系统与网卡驱动</h2>
+  <div class="sub">
+    <div class="head"><h3>10.1 net_device 与 NAPI</h3><div class="one">定位：以太网/WiFi 的软件出口；net_device 是内核里的"网卡"，收包走 NAPI 轮询，发包走 ndo_start_xmit</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · 网络</div>
+        <div class="srow l-u"><div class="sl">用户</div><div class="sm">socket（TCP/UDP）· iperf3 / ethtool</div></div>
+        <div class="srow l-a"><div class="sl">协议栈</div><div class="sm">IP / TCP / UDP / netfilter</div></div>
+        <div class="srow l-c"><div class="sl">net core</div><div class="sm">net_device · NAPI · qdisc · RPS/RSS</div></div>
+        <div class="srow l-d"><div class="sl">驱动</div><div class="sm">ndo_* 回调 · TX/RX ring · DMA</div></div>
+        <div class="srow l-s"><div class="sl">PHY</div><div class="sm">MDIO 总线 · PHY 驱动 · 链路自协商</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">MAC · PHY · 变压器 · 网口</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>net_device_ops</code> · <code>ethtool_ops</code></div>
+      <div class="diagram">
+        <svg viewBox="0 0 980 180" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,-apple-system,'PingFang SC','Noto Sans CJK SC',sans-serif">
+          <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8A94A6"/></marker></defs>
+          <rect x="14" y="56" width="140" height="60" rx="10" fill="#E8F3ED"/>
+          <text x="84" y="81" text-anchor="middle" font-size="12" font-weight="700" fill="#1E5C40">网卡收包</text>
+          <text x="84" y="99" text-anchor="middle" font-size="10.5" fill="#3E7A5E">DMA ring → RX ring</text>
+
+          <rect x="182" y="56" width="150" height="60" rx="10" fill="#EEF0F3"/>
+          <text x="257" y="81" text-anchor="middle" font-size="12" font-weight="700" fill="#1F2C40">硬中断</text>
+          <text x="257" y="99" text-anchor="middle" font-size="10.5" fill="#7A8394">只做 napi_schedule</text>
+
+          <rect x="360" y="46" width="190" height="80" rx="10" fill="#FDF0E6" stroke="#F08136" stroke-width="1.5"/>
+          <text x="455" y="72" text-anchor="middle" font-size="12.5" font-weight="800" fill="#B05B18">NAPI poll</text>
+          <text x="455" y="91" text-anchor="middle" font-size="10.5" fill="#8A5B14">budget=64 每次处理上限</text>
+          <text x="455" y="108" text-anchor="middle" font-size="10.5" fill="#8A5B14">处理不完 → 下轮继续</text>
+
+          <rect x="578" y="56" width="170" height="60" rx="10" fill="#E8F0F9"/>
+          <text x="663" y="81" text-anchor="middle" font-size="12" font-weight="700" fill="#1E4E85">协议栈</text>
+          <text x="663" y="99" text-anchor="middle" font-size="10.5" fill="#4A6B96">netif_receive_skb → IP/TCP</text>
+
+          <rect x="776" y="56" width="190" height="60" rx="10" fill="#F0EBFA"/>
+          <text x="871" y="81" text-anchor="middle" font-size="12" font-weight="700" fill="#6B46C1">socket / 应用</text>
+          <text x="871" y="99" text-anchor="middle" font-size="10.5" fill="#7C5CC4">recv / read</text>
+
+          <line x1="154" y1="86" x2="178" y2="86" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a5)"/>
+          <line x1="332" y1="86" x2="356" y2="86" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a5)"/>
+          <line x1="550" y1="86" x2="574" y2="86" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a5)"/>
+          <line x1="748" y1="86" x2="772" y2="86" stroke="#8A94A6" stroke-width="1.6" marker-end="url(#a5)"/>
+          <text x="14" y="160" font-size="11" fill="#9AA1AE">发包：ndo_start_xmit → TX ring → 网卡；队列满 → netif_stop_queue / netif_wake_queue（出现 "TX timeout" 多半是停了没唤醒）</text>
+        </svg>
+        <div class="cap">图 5 · NAPI 收包：硬中断调度 → poll 批量收 → 协议栈；budget 是防饿死的核心参数</div>
+      </div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li><code>net_device_ops</code>：ndo_open/stop、ndo_start_xmit、ndo_set_rx_mode；<code>ethtool_ops</code> 看统计/调速</li>
+          <li>PHY/MDIO：<code>mdiobus_read/write</code> 读 PHY 寄存器；<code>phy_connect</code> 绑定；<code>ethtool eth0</code> 看 link/speed/duplex</li>
+          <li>调试：<code>ip -s link</code>、<code>ethtool -S eth0</code>、<code>ifconfig</code></li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li><strong>RX 丢包</strong>：ring 小、budget 不够、软中断集中在一个核（RPS/RSS 调优）</li>
+          <li><strong>TX timeout</strong>：<code>ndo_start_xmit</code> 返回忙但没唤醒队列，或 DMA 映射泄漏</li>
+          <li>MII/RGMII 时序：PHY 时钟相位/走线导致偶发 link down 或丢包（排查过 KSZ8081 MII 丢包）</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题①：大流量下 RX drop 增长</div>
+        <div class="row"><b>根因</b>：NAPI budget 不够/ring 小/单核软中断瓶颈</div>
+        <div class="row fix"><b>定位</b>：<code>ethtool -S</code> 看 drop 计数；<code>cat /proc/softirqs</code>；开 RPS 分散软中断</div>
+      </div>
+      <div class="prob">
+        <div class="t">典型问题②：ping 偶发丢包但 link 正常</div>
+        <div class="row"><b>根因</b>：MII/RGMII 时序偏差、PHY 自协商不稳、或 MDIO 读写被中断干扰</div>
+        <div class="row fix"><b>定位</b>：<code>ethtool -S</code> 看 crc/error；逻辑分析仪抓 MDIO；尝试固定 speed/duplex</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S11 ============ -->
+<section id="s11">
+  <h2><span class="num">11</span>WiFi：cfg80211 / mac80211 / fullMAC</h2>
+  <div class="sub">
+    <div class="head"><h3>11.1 三层结构</h3><div class="one">定位：Linux 无线栈的分层很清楚——cfg80211 是配置 API，mac80211 是 softMAC 实现，驱动分 softMAC（如 ath9k）和 fullMAC（如 brcmfmac/rtl SDIO）</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · WiFi</div>
+        <div class="srow l-u"><div class="sl">用户</div><div class="sm">wpa_supplicant · iw · hostapd</div></div>
+        <div class="srow l-a"><div class="sl">nl80211</div><div class="sm">netlink 配置接口（扫描/连接/AP 模式）</div></div>
+        <div class="srow l-c"><div class="sl">cfg80211</div><div class="sm">无线配置核心 · 监管域 · 扫描/连接状态机</div></div>
+        <div class="srow l-s"><div class="sl">mac80211</div><div class="sm">softMAC 框架（管理帧、聚合、速率控制）</div></div>
+        <div class="srow l-d"><div class="sl">驱动</div><div class="sm">fullMAC 厂商驱动（brcmfmac / rtl SDIO）</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">WiFi 模组（SDIO / PCIe）</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>cfg80211_ops</code>（softMAC 填 ieee80211_ops）</div>
+      <div class="level"><span class="lv lv-1">扫盲</span><div class="txt">用户态 <code>wpa_supplicant</code>/<code>iw</code> → <code>nl80211</code>（netlink）→ 内核 <code>cfg80211</code> → 驱动（mac80211 或 fullMAC）→ 硬件。SDIO WiFi 的驱动形态是 <code>sdio_driver</code> + <code>cfg80211_ops</code>。</div></div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li><code>iw dev</code>、<code>iw list</code> 看能力；<code>iwconfig</code> 是老工具</li>
+          <li>固件：<code>/lib/firmware/</code> 下按芯片型号命名，加载失败看 dmesg</li>
+          <li>供电/时钟：SDIO WiFi 的 WL_REG_ON、32k 时钟是枚举前提</li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li>性能差先分：是不是 PS（省电模式）导致延迟、是不是 SDIO 时钟太低、是不是信道干扰</li>
+          <li>regulatory domain：未配置导致 5G 不可用/发射功率受限</li>
+          <li>AP 模式下 beacon 丢失/连接断开：重连风暴（指数退避）</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题：WiFi 偶发断连/吞吐骤降</div>
+        <div class="row"><b>根因</b>：SDIO 供电/时钟不稳、省电模式、固件 bug、或 host 侧队列满</div>
+        <div class="row fix"><b>定位</b>：<code>dmesg | grep -i wlan</code>；<code>iw dev wlan0 link</code> 看信号；关闭 PS 对比；<code>cat /sys/kernel/debug/mmcX/.../err</code> 看 SDIO 错误</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S12 ============ -->
+<section id="s12">
+  <h2><span class="num">12</span>CAN：工业与机器人总线</h2>
+  <div class="sub">
+    <div class="head"><h3>12.1 SocketCAN</h3><div class="one">定位：汽车/机器人/工控；Linux 把 CAN 当网络设备，统一 socket 接口</div></div>
+    <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · CAN</div>
+        <div class="srow l-u"><div class="sl">用户</div><div class="sm">socket(PF_CAN) · candump / cansend</div></div>
+        <div class="srow l-c"><div class="sl">can core</div><div class="sm">netdev 化 · 位时序（bittiming）· 错误计数 / bus-off 恢复</div></div>
+        <div class="srow l-d"><div class="sl">驱动</div><div class="sm">can_priv · RX/TX · 中断</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">CAN 控制器 · 收发器 · 终端电阻</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>can_priv</code>（do_set_bittiming / start_xmit）· <code>can_rx_register</code></div>
+      <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+        <ul>
+          <li>接口：<code>ip link set can0 up type can bitrate 500000</code>；用户态用 <code>socket(PF_CAN, SOCK_RAW, CAN_RAW)</code></li>
+          <li>过滤：CAN_RAW_FILTER 按 ID/掩码过滤；<code>candump/cansend</code> 调试</li>
+          <li>驱动：<code>can_priv</code> + <code>can_rx_register</code>，FlexCAN 是 Rockchip/NXP 常见 IP</li>
+        </ul>
+      </div></div>
+      <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+        <ul>
+          <li>总线错误：位错误/格式错误/ACK 错误；<code>ip -details -statistics link show can0</code> 看错误计数</li>
+          <li>bus-off 恢复：错误计数超过 255 进入 bus-off，需要自动恢复策略（restart-ms）</li>
+          <li>采样点（sample point）配置错误 → 偶发错误帧，尤其长线/多节点</li>
+        </ul>
+      </div></div>
+      <div class="prob">
+        <div class="t">典型问题：CAN 偶发 bus-off</div>
+        <div class="row"><b>根因</b>：终端电阻缺失/双端接错、位时序不匹配、或线缆干扰</div>
+        <div class="row fix"><b>定位</b>：量终端电阻（120Ω×2）；统一 bitrate 与 sample-point；<code>ip -s link</code> 看错误类型</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S13 ============ -->
+<section id="s13">
+  <h2><span class="num">13</span>时钟 / 电源 / DVFS / 热</h2>
+  <div class="grid-2">
+    <div class="sub" style="margin-bottom:0">
+      <div class="head"><h3>13.1 clk / regulator</h3></div>
+      <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · 时钟与电源</div>
+        <div class="srow l-u"><div class="sl">消费接口</div><div class="sm">clk_get / prepare_enable · regulator_get / enable</div></div>
+        <div class="srow l-c"><div class="sl">框架核心</div><div class="sm">clk core（时钟树/门控/分频）· regulator core</div></div>
+        <div class="srow l-d"><div class="sl">provider 驱动</div><div class="sm">PLL / PMIC / 固定时钟</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">晶振 · PLL · DCDC/LDO</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>clk_ops</code> · <code>regulator_ops</code></div>
+        <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+          <ul>
+            <li><code>clk_get/prepare_enable</code>；<code>clk_summary</code> 看全树状态和频率</li>
+            <li>regulator：<code>regulator_get/enable</code>，电压/电流限制在 DTS 配</li>
+          </ul>
+        </div></div>
+        <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+          <ul>
+            <li>时钟没 enable 就访问寄存器 → 总线 hang（Rockchip 常见"wait ack timeout"）</li>
+            <li>电压不够 → 高频不稳定（跑分偶发崩）；电压过高 → 发热/寿命</li>
+            <li>DTS 里缺 <code>assigned-clocks</code>/<code>assigned-clock-rates</code> → 频率不对</li>
+          </ul>
+        </div></div>
+      </div>
+    </div>
+    <div class="sub" style="margin-bottom:0">
+      <div class="head"><h3>13.2 DVFS / thermal</h3></div>
+      <div class="body">
+      <div class="stack">
+        <div class="stitle">层次架构 · DVFS / 温控</div>
+        <div class="srow l-u"><div class="sl">用户</div><div class="sm">sysfs（scaling_governor / temp / cur_freq）</div></div>
+        <div class="srow l-c"><div class="sl">框架</div><div class="sm">cpufreq · devfreq · thermal core</div></div>
+        <div class="srow l-a"><div class="sl">数据</div><div class="sm">OPP 表（电压-频率对）· thermal zone / cooling device</div></div>
+        <div class="srow l-d"><div class="sl">驱动</div><div class="sm">cpufreq-dt · devfreq governor · sensor 驱动</div></div>
+        <div class="srow l-h"><div class="sl">硬件</div><div class="sm">CPU / GPU / NPU / DDR · 温度传感器</div></div>
+      </div>
+      <div class="opsline"><b>要填的表</b>：<code>cpufreq_driver</code> · <code>devfreq_dev_profile</code> · <code>thermal_zone_device_ops</code></div>
+        <div class="level"><span class="lv lv-2">进阶</span><div class="txt">
+          <ul>
+            <li>cpufreq 调 CPU 频点；devfreq 调 GPU/NPU/DDR；OPP 表描述"电压-频率"对</li>
+            <li>thermal zone + cooling device（降频/风扇）</li>
+          </ul>
+        </div></div>
+        <div class="level"><span class="lv lv-3">深入</span><div class="txt">
+          <ul>
+            <li>性能抖动先看 thermal throttling（<code>/sys/class/thermal</code>）</li>
+            <li>OPP 表配错 → 高频电压不足死机；过温保护触发降频</li>
+          </ul>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S14 ============ -->
+<section id="s14">
+  <h2><span class="num">14</span>调试工具箱</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>工具</th><th>干什么</th><th>典型用法</th></tr></thead>
+    <tbody>
+      <tr><td><strong>dmesg / printk</strong></td><td>内核日志</td><td><code>dmesg -T | grep -i error</code>；<code>dev_dbg</code> 需开 dynamic debug</td></tr>
+      <tr><td><strong>oops 分析</strong></td><td>崩溃现场</td><td>看 PC/LR、Call Trace → <code>addr2line -e vmlinux 0x...</code> → 反汇编 <code>objdump -d</code> 定位行</td></tr>
+      <tr><td><strong>pstore / ramoops</strong></td><td>panic 后保留现场</td><td>配置 ramoops 保留内存；重启后 <code>/sys/fs/pstore/</code> 读 console/dmesg</td></tr>
+      <tr><td><strong>ftrace</strong></td><td>函数调用追踪</td><td><code>echo function &gt; current_tracer</code>；<code>set_ftrace_filter</code>；<code>trace-cmd record</code></td></tr>
+      <tr><td><strong>kprobe / eBPF</strong></td><td>动态插桩</td><td><code>echo 'p:func do_sys_open' &gt; kprobe_events</code>；bpftrace 一行脚本统计</td></tr>
+      <tr><td><strong>perf</strong></td><td>性能分析</td><td><code>perf top</code>、<code>perf record -g</code>、调度延迟 <code>perf sched</code></td></tr>
+      <tr><td><strong>debugfs</strong></td><td>子系统状态</td><td><code>/sys/kernel/debug/{clk,pinctrl,dri,dma_buf,regmap}</code></td></tr>
+      <tr><td><strong>regmap debugfs</strong></td><td>寄存器级读写</td><td><code>/sys/kernel/debug/regmap/&lt;dev&gt;/registers</code> 直接看寄存器</td></tr>
+      <tr><td><strong>devmem</strong></td><td>物理地址读写</td><td><code>devmem 0xFE000000 32</code>（确认映射/权限，慎用）</td></tr>
+      <tr><td><strong>i2c-tools</strong></td><td>I2C 设备调试</td><td><code>i2cdetect -y -r 0</code>、<code>i2cget/i2cset</code></td></tr>
+      <tr><td><strong>v4l2-ctl / media-ctl</strong></td><td>摄像头链路</td><td><code>v4l2-ctl --list-formats-ext</code>、<code>media-ctl -p</code></td></tr>
+      <tr><td><strong>modetest / DRM debugfs</strong></td><td>显示链路</td><td><code>modetest -M rockchip -c</code>、<code>/sys/kernel/debug/dri/0/{summary,state}</code></td></tr>
+      <tr><td><strong>示波器 / 逻辑分析仪</strong></td><td>硬件信号</td><td>I2C/SPI/UART/DSI 时序；DE/HSYNC/VSYNC 波形</td></tr>
+      <tr><td><strong>lockdep / KASAN / kmemleak</strong></td><td>并发/内存错误</td><td>kernel config 打开；lockdep 报 ABBA 死锁，KASAN 报 UAF/OOB</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="callout c-info"><span class="em">🩺</span><div><strong>oops 分析四步：</strong>① 读 PC/LR 和 Call Trace 定位子系统 ② <code>addr2line -e vmlinux &lt;addr&gt;</code> 映射到源码行 ③ 反汇编确认指令（是空指针？非法地址？）④ 结合 pstore/前后日志还原触发路径。</div></div>
+</section>
+
+<!-- ============ S15 ============ -->
+<section id="s15">
+  <h2><span class="num">15</span>典型问题速查表</h2>
+  <p class="lead">按症状找子系统，再去看对应小节。</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>症状</th><th>先怀疑</th><th>第一步命令</th></tr></thead>
+    <tbody>
+      <tr><td>设备节点不存在</td><td>驱动没 probe / udev 没建 / class 没注册</td><td><code>dmesg | grep probe</code> · <code>ls /sys/class</code> · <code>cat /proc/devices</code></td></tr>
+      <tr><td>probe 不跑</td><td>DTS compatible / status / 依赖 defer</td><td><code>ls /sys/bus/platform/drivers/*/</code> · <code>dmesg | grep deferred</code></td></tr>
+      <tr><td>读寄存器 hang</td><td>时钟/电源没开</td><td><code>cat /sys/kernel/debug/clk/clk_summary</code></td></tr>
+      <tr><td>偶发卡死 + scheduling while atomic</td><td>spinlock 里睡了</td><td>看 call trace · 开 CONFIG_DEBUG_ATOMIC_SLEEP</td></tr>
+      <tr><td>摄像头 DQBUF 超时</td><td>中断没来 / 没 QBUF 够 / link 没使能</td><td><code>media-ctl -p</code> · <code>/proc/interrupts</code> · <code>v4l2-ctl --stream-mmap</code></td></tr>
+      <tr><td>摄像头花屏/绿屏</td><td>格式/stride、buffer 生命周期</td><td>核对 format；查 DMA-BUF refcount</td></tr>
+      <tr><td>屏不亮</td><td>connector/crtc 状态、clk、panel 时序</td><td><code>modetest -c</code> · DRM debugfs summary</td></tr>
+      <tr><td>画面撕裂</td><td>不等 VBlank</td><td>PageFlip + vblank event / 原子提交</td></tr>
+      <tr><td>I2C 全超时</td><td>总线拉死 / pinctrl / 上拉</td><td>示波器看 SCL/SDA；i2cdetect；GPIO 恢复</td></tr>
+      <tr><td>SPI 读回 0/FF</td><td>模式(CPOL/CPHA)/时钟过高/CS</td><td>逻辑分析仪解码；降 clock-frequency</td></tr>
+      <tr><td>UART 丢字节</td><td>无流控/中断延迟/线缆</td><td>逻辑分析仪对比 TX/RX；开 DMA；<code>/proc/tty/driver/serial</code></td></tr>
+      <tr><td>网卡 RX drop</td><td>ring 小 / NAPI budget / 单核软中断</td><td><code>ethtool -S</code> · <code>/proc/softirqs</code> · RPS</td></tr>
+      <tr><td>TX timeout</td><td>队列停了没唤醒 / DMA 泄漏</td><td><code>dmesg</code> · <code>ip -s link</code> · 驱动里 netif_wake_queue</td></tr>
+      <tr><td>SDIO 设备不识别</td><td>供电/时钟时序、tuning、固件</td><td><code>dmesg | grep mmc</code> · 示波器</td></tr>
+      <tr><td>USB 设备偶发消失</td><td>供电/自动挂起/带宽</td><td><code>dmesg | grep usb</code> · <code>lsusb -t</code></td></tr>
+      <tr><td>CAN bus-off</td><td>终端电阻/位时序/干扰</td><td><code>ip -details -statistics link show can0</code></td></tr>
+      <tr><td>性能抖 / 掉频</td><td>thermal / DVFS / OPP</td><td><code>/sys/class/thermal/*/temp</code> · <code>cpufreq-info</code></td></tr>
+      <tr><td>内存缓慢增长</td><td>泄漏（kmalloc/dma_buf/refcount）</td><td>kmemleak · <code>/sys/kernel/debug/dma_buf/bufinfo</code> · slabtop</td></tr>
+      <tr><td>panic 后无日志</td><td>没用 pstore</td><td>配 ramoops，开机读 <code>/sys/fs/pstore/</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<footer>
+  生成 2026-12-03 · 事实交叉验证：linux-next 源码（/ws/dev/kernel-mirrors/linux-next）· Rockchip Linux 6.12 SDK 文档（~/.claude/skills/rk3588-sdk-docs/）<br>
+  配套材料：面试指南-可穿戴数采-RK平台.html · 学习笔记-H264-H265-VPU-RGA.md · 面试手册-SensorCamera-乐鑫方向.md
+</footer>
+
+</main>
+</div>
+
+<script>
+(function(){
+  var bar = document.getElementById('progress');
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement;
+    var sc = h.scrollTop / (h.scrollHeight - h.clientHeight || 1);
+    bar.style.width = (sc*100).toFixed(1) + '%';
+  }, {passive:true});
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  var obs = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if(en.isIntersecting){
+        var id = en.target.id;
+        links.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#'+id); });
+      }
+    });
+  }, {rootMargin:'-20% 0px -70% 0px'});
+  secs.forEach(function(s){ if(s) obs.observe(s); });
+})();
+</script>
+</body>
+</html>
