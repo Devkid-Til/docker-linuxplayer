@@ -115,8 +115,9 @@ blocks:
       最后补一条人眼证据：<code>I watched one boot with the series, the node and the client
       on: the TV shows the firmware logo, then the kernel console, then the desktop, and
       never loses the signal.</code>——「我盯着一次启动看：电视上先是固件 logo，然后是内核
-      控制台，再是桌面，信号一次没断。」三个 <code>then</code> 把画面顺序排得干干净净。
-      机器证据之外补一条人眼证据，读完你就知道这个补丁到底在修什么体验。
+      控制台，再是桌面，信号一次没断。」两个 <code>then</code> 串起三样东西——logo、
+      控制台、桌面，顺序清清爽爽。机器证据之外补一条人眼证据，读完你就知道这个补丁
+      到底在修什么体验。
 
   - type: divider
     label: "📖 深读三：回应与边界——「我改了」和「我没改」分开说"
