@@ -78,7 +78,7 @@ blocks:
           Alexei Starovoitov 质疑：成员既然能注册进 XDP dispatcher 做静态直调，C 循环也可以很快，何必再维护 JIT 映像和快照？
           建议把成员加进 dispatcher、像 tcx_run() 那样走 bpf_mprog_entry，顺带砍掉两条补丁。
           Nikolay 复测后给出数据：成员进 dispatcher 后，1/2/4/6 个程序的循环分别是 9.0/13.4/22.1/31.1 ns，v1 映像是 10.8/14.3/21.8/29.6 ns；
-          去掉 xdp_clear_redirect() 的映像为 9.0/10.9/15.2/19.0 ns——程序越多差距越大。循环还要吃 dispatcher 槽位（BPF_DISPATCHER_MAX 为 48，26 个 veth 就能占满）。
+          去掉 xdp_clear_redirect() 的映像为 9.0/10.9/15.2/19.0 ns——程序越多差距越大。而且每个设备要占两个 dispatcher 槽位（BPF_DISPATCHER_MAX 为 48，24 个 veth 就占满）——把成员塞进 dispatcher 同样有代价。
           结论是 v2 保留映像，但吸收其余简化：去掉查询模式、BPF_XDP_LEGACY_PROG、CAP_NET_ADMIN 检查，删除 xdp_clear_redirect，接受 XDP_NEXT 作为 bpf_redirect_map 的回退，wrapper 删除失败时释放链。
       - label: 效益
         text: >-
