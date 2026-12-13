@@ -19,7 +19,9 @@ HOST="$BLOG_HOST"
 SEND=0
 [ "${1:-}" = "--send" ] && SEND=1
 
-REMOTE_REPORT=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" 'bash -s' <<'REMOTE'
+REMOTE_SCRIPT="$(mktemp)"
+trap 'rm -f "$REMOTE_SCRIPT"' EXIT
+cat > "$REMOTE_SCRIPT" <<'REMOTE'
 cd ~/kernel-blog/logs 2>/dev/null || { echo "ERROR: 日志目录不存在"; exit 1; }
 
 bot='AhrefsBot|SemrushBot|bot|Bot|crawler|spider|GPTBot|ClaudeBot|Bytespider|PetalBot|facebookexternalhit|bingbot|Googlebot|MJ12bot|DotBot|CCBot|YandexBot|Baiduspider|Sogou'
@@ -48,7 +50,8 @@ done | awk -F'"' -v b="$bot" -v today="$today" '
     for (i in perip) if (perip[i] > 200) printf "BIGIP\t%d\t%s\n", perip[i], i
   }'
 REMOTE
-)
+
+REMOTE_REPORT=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" 'bash -s' < "$REMOTE_SCRIPT")
 
 if [ -z "$REMOTE_REPORT" ] || printf '%s' "$REMOTE_REPORT" | grep -q '^ERROR'; then
   echo "❌ 取数失败：${REMOTE_REPORT:-无输出}" >&2
