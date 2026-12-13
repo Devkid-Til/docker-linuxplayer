@@ -530,7 +530,7 @@
         <g class="hw-node" data-step="5">
           <rect x="540.0" y="395.0" width="280.0" height="45.0" rx="7" fill="#F6E8D4" stroke="#A8611A" stroke-width="1.5"/>
           <text x="554.0" y="415.0" font-size="11.5" font-weight="700">UART/SPI timestamp ingress</text>
-          <text x="554.0" y="429.0" font-size="9.5" fill="#5D6E66">trigger_ts / seq / phc_id</text>
+          <text x="554.0" y="429.0" font-size="9.5" fill="#5D6E66">trigger_ts / seq / phc_id + IMU</text>
         </g>
         <g class="hw-node" data-step="3 5">
           <rect x="540" y="455" width="280" height="45" rx="6" fill="#F4F7F5" stroke="#8A9A92"/>
@@ -590,7 +590,7 @@
           <text x="366" y="194" font-size="8.8" fill="#A8611A">SoE/STROBE</text>
           <text x="366" y="206" font-size="8.8" fill="#A8611A">FS/FE（可选）</text>
         </g>
-        <g class="hw-sig" data-step="4">
+        <g class="hw-sig" data-step="4 5">
           <path id="p-drdy" d="M540 120 L540 200 L480 200 L480 420 L440 420" fill="none" stroke="#A8611A" stroke-width="1.8" stroke-dasharray="3 4" marker-end="url(#m-amber)"/>
           <text x="445" y="260" font-size="8.8" fill="#A8611A">DRDY + SPI/I2C</text>
         </g>
@@ -600,7 +600,7 @@
         </g>
         <g class="hw-sig" data-step="5">
           <path id="p-ts" d="M425 480 L485 480 L485 417 L540 417" fill="none" stroke="#A8611A" stroke-width="2.0" stroke-dasharray="4 4" marker-end="url(#m-amber)"/>
-          <text x="430" y="472" font-size="8.8" fill="#A8611A">{seq, trigger_ts}</text>
+          <text x="430" y="472" font-size="8.8" fill="#A8611A">IMU + timestamp</text>
         </g>
         <g class="hw-sig" data-step="5">
           <path id="p-lidar-eth" d="M735 120 L735 275" fill="none" stroke="#2B5E8C" stroke-width="2.4" marker-end="url(#m-blue)"/>
@@ -650,6 +650,7 @@
         <circle class="hw-packet" data-path="p-trig-lidar" data-step="3" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-trig-radar" data-step="3" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-drdy" data-step="4" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
+        <circle class="hw-packet" data-path="p-drdy" data-step="5" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-align-ptp" data-step="6" r="4.5" fill="#0F6B57" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-align-csi" data-step="6" r="4.5" fill="#0F6B57" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-align-ts" data-step="6" r="4.5" fill="#0F6B57" stroke="#fff" stroke-width="1"/>
@@ -685,7 +686,7 @@
           <span><code>DRDY/SPI/I2C</code> IMU → MCU</span>
           <span><code>MIPI CSI-2</code> Camera → RK3588（lane TBD）</span>
           <span><code>MCLK/RESET/PWDN</code> SoC/时钟 → Camera（控制面，TBD）</span>
-          <span><code>UART/SPI timestamp</code> MCU → RK3588</span>
+          <span><code>UART/SPI timestamp</code> MCU → RK3588（含 IMU samples）</span>
           <span><code>Ethernet/PTP</code> LiDAR/Radar → RK3588</span>
           <span><code>I2C/SPI/GPIO</code> RK3588 → Camera/IMU</span>
           <span><code>UART/SPI control</code> RK3588 → MCU</span>
@@ -1138,7 +1139,7 @@
       "<b>② PTP 分发：</b>MCU GM 通过 PTP/gPTP 向 RK3588、LiDAR、Radar 分发时间；SoC 只做 PTP slave，不再建第二个时间源。",
       "<b>③ 触发/相位：</b>MCU 生成 PWM/EFSYNC/FSIN 给 Camera，FSYNC/CLKIN 给 IMU，PPS/TRIG 可选给 LiDAR/Radar；触发与 PPS 是两件事。",
       "<b>④ 回传/锁存：</b>Camera 回 SoE/STROBE、FS/FE（若引出），IMU 回 DRDY/SPI；MCU 在同一 PHC 上锁存 <code>trigger_ts</code> 并写 event FIFO。",
-      "<b>⑤ 数据：</b>Camera 走 MIPI CSI-2，LiDAR/Radar 走 Ethernet，MCU 通过 UART/SPI 发 <code>{seq, trigger_ts, phc_id}</code>；数据与控制走不同路径。",
+      "<b>⑤ 数据：</b>Camera 走 MIPI CSI-2，LiDAR/Radar 走 Ethernet；IMU 样本经 SPI/I2C 进 MCU，连同 <code>{seq, trigger_ts, phc_id}</code> 通过 UART/SPI 送给 RK3588。数据与控制走不同路径。",
       "<b>⑥ 对齐/融合/记录：</b>RK3588 按 <code>frame_seq</code>/<code>trigger_seq</code> 配对；以 <code>t_cam</code> 为参考做 IMU 插值、LiDAR/Radar 运动补偿，融合后写 NVMe。"
     ];
     const staticText = "静态：MCU 域（时间主域）与 SoC 域（数据/记录域）及全部信号、数据、控制线。点击播放按 1–6 步逐段高亮；PPS/TRIG、SoE、FS/FE 是否引出取决于 sensor/模组。";
