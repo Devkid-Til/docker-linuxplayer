@@ -125,6 +125,7 @@
   <h1>多传感器参考硬件拓扑</h1>
   <p class="lead">板级模块、信号方向、接口类型与关键寄存器触点。此页是参考拓扑，不是最终原理图；所有未确认的引脚、连接器、电平、器件型号和寄存器地址均标为 TBD。</p>
   <p class="assume">当前假设：4–6 路 MIPI 相机；Radar / LiDAR 为可选模块；触发/时间戳板为 MCU 或 FPGA（TBD）；GNSS 提供 PPS + UART；RK3588 作为主机与数据记录端。</p>
+  <p class="assume"><strong>SoC 不限定 RK3588：</strong>RK3588 / RK3576 / RK3568 / RK3588S 或其他 ARM SoC 都可以；前提是有 MIPI CSI-2/ISP、PTP/PHC、SPI/I2C/UART 和足够带宽。下文 RK3588 作为示例。</p>
   <p class="assume"><a href="#fusion-demo" style="color:var(--blue);text-decoration:none;border-bottom:1px solid rgba(43,94,140,.35)">↓ 直接看 F：MCU 域 / SoC 域硬件拓扑动态演示</a></p>
 
   <div class="note blue" style="margin-bottom:12px">
@@ -164,8 +165,8 @@
       <text x="560" y="92" font-size="9" fill="#2B5E8C">PTP/gPTP</text>
 
       <rect data-node="rk" x="740" y="45" width="300" height="70" rx="7" fill="#E1EBF4" stroke="#2B5E8C"/>
-      <text x="756" y="70" font-size="12.5" font-weight="700">RK3588 GMAC / PHC</text>
-      <text x="756" y="90" font-size="10.5" fill="#5D6E66">PTP slave；FS/FE = ktime 诊断</text>
+      <text x="756" y="70" font-size="12.5" font-weight="700">SoC GMAC / PHC</text>
+      <text x="756" y="90" font-size="10.5" fill="#5D6E66">PTP slave；RK3588 示例；FS/FE = ktime 诊断</text>
       <rect data-node="lidar" x="740" y="120" width="300" height="70" rx="7" fill="#E1EBF4" stroke="#2B5E8C"/>
       <text x="756" y="145" font-size="12.5" font-weight="700">LiDAR（激光雷达）</text>
       <text x="756" y="165" font-size="10.5" fill="#5D6E66">PTP slave / PPS 回退</text>
@@ -514,7 +515,7 @@
         </g>
         <g class="hw-node" data-step="2 5 6">
           <rect x="520" y="220" width="640" height="330" rx="9" fill="#FFFFFF" stroke="#2B5E8C" stroke-width="2"/>
-          <text x="540" y="245" font-size="15" font-weight="700">RK3588</text>
+          <text x="540" y="245" font-size="15" font-weight="700">SoC · RK3588 示例</text>
           <text x="540" y="262" font-size="9.5" fill="#5D6E66">PTP slave · CSI · Ethernet · NVMe；CPU/NPU 做 seq 对齐与融合</text>
         </g>
         <g class="hw-node" data-step="2">
@@ -524,13 +525,13 @@
         </g>
         <g class="hw-node" data-step="5">
           <rect x="540.0" y="335.0" width="280.0" height="45.0" rx="7" fill="#E1EBF4" stroke="#2B5E8C" stroke-width="1.5"/>
-          <text x="554.0" y="355.0" font-size="11.5" font-weight="700">MIPI CSI / VICAP / ISP</text>
+          <text x="554.0" y="355.0" font-size="11.5" font-weight="700">CSI / ISP（VICAP 示例）</text>
           <text x="554.0" y="369.0" font-size="9.5" fill="#5D6E66">Camera frames</text>
         </g>
         <g class="hw-node" data-step="5">
           <rect x="540.0" y="395.0" width="280.0" height="45.0" rx="7" fill="#F6E8D4" stroke="#A8611A" stroke-width="1.5"/>
-          <text x="554.0" y="415.0" font-size="11.5" font-weight="700">UART/SPI timestamp ingress</text>
-          <text x="554.0" y="429.0" font-size="9.5" fill="#5D6E66">trigger_ts / seq / phc_id + IMU</text>
+          <text x="554.0" y="415.0" font-size="11.5" font-weight="700">UART/SPI + IMU ingress</text>
+          <text x="554.0" y="429.0" font-size="9.5" fill="#5D6E66">trigger_ts / seq + IMU samples</text>
         </g>
         <g class="hw-node" data-step="3 5">
           <rect x="540" y="455" width="280" height="45" rx="6" fill="#F4F7F5" stroke="#8A9A92"/>
@@ -590,17 +591,21 @@
           <text x="366" y="194" font-size="8.8" fill="#A8611A">SoE/STROBE</text>
           <text x="366" y="206" font-size="8.8" fill="#A8611A">FS/FE（可选）</text>
         </g>
-        <g class="hw-sig" data-step="4 5">
+        <g class="hw-sig" data-step="4">
           <path id="p-drdy" d="M540 120 L540 200 L480 200 L480 420 L440 420" fill="none" stroke="#A8611A" stroke-width="1.8" stroke-dasharray="3 4" marker-end="url(#m-amber)"/>
-          <text x="445" y="260" font-size="8.8" fill="#A8611A">DRDY + SPI/I2C</text>
+          <text x="445" y="260" font-size="8.8" fill="#A8611A">DRDY</text>
         </g>
         <g class="hw-sig" data-step="5">
           <path id="p-mipi" d="M430 78 L480 78 L480 195 L510 195 L510 342 L540 342" fill="none" stroke="#2B5E8C" stroke-width="2.6" marker-end="url(#m-blue)"/>
           <text x="495" y="212" font-size="8.8" fill="#2B5E8C">MIPI CSI-2</text>
         </g>
         <g class="hw-sig" data-step="5">
+          <path id="p-imu-data" d="M515 120 L515 430 L540 430" fill="none" stroke="#2B5E8C" stroke-width="2.1" marker-end="url(#m-blue)"/>
+          <text x="455" y="330" font-size="8.8" fill="#2B5E8C">IMU SPI/I2C</text>
+        </g>
+        <g class="hw-sig" data-step="5">
           <path id="p-ts" d="M425 480 L485 480 L485 417 L540 417" fill="none" stroke="#A8611A" stroke-width="2.0" stroke-dasharray="4 4" marker-end="url(#m-amber)"/>
-          <text x="430" y="472" font-size="8.8" fill="#A8611A">IMU + timestamp</text>
+          <text x="430" y="472" font-size="8.8" fill="#A8611A">{seq, trigger_ts}</text>
         </g>
         <g class="hw-sig" data-step="5">
           <path id="p-lidar-eth" d="M735 120 L735 275" fill="none" stroke="#2B5E8C" stroke-width="2.4" marker-end="url(#m-blue)"/>
@@ -640,6 +645,7 @@
         <circle class="hw-packet" data-path="p-soe" data-step="4" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-mipi" data-step="5" r="4.5" fill="#2B5E8C" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-ts" data-step="5" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
+        <circle class="hw-packet" data-path="p-imu-data" data-step="5" r="4.5" fill="#2B5E8C" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-lidar-eth" data-step="5" r="4.5" fill="#2B5E8C" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-radar-eth" data-step="5" r="4.5" fill="#2B5E8C" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-nvme" data-step="6" r="4.5" fill="#0F6B57" stroke="#fff" stroke-width="1"/>
@@ -650,7 +656,6 @@
         <circle class="hw-packet" data-path="p-trig-lidar" data-step="3" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-trig-radar" data-step="3" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-drdy" data-step="4" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
-        <circle class="hw-packet" data-path="p-drdy" data-step="5" r="4.5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-align-ptp" data-step="6" r="4.5" fill="#0F6B57" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-align-csi" data-step="6" r="4.5" fill="#0F6B57" stroke="#fff" stroke-width="1"/>
         <circle class="hw-packet" data-path="p-align-ts" data-step="6" r="4.5" fill="#0F6B57" stroke="#fff" stroke-width="1"/>
@@ -683,10 +688,11 @@
           <span><code>PPS/TRIG</code> MCU → LiDAR/Radar（可选）</span>
           <span><code>SoE/STROBE</code> Camera → MCU</span>
           <span><code>FS/FE</code> Camera → MCU（可选）</span>
-          <span><code>DRDY/SPI/I2C</code> IMU → MCU</span>
+          <span><code>DRDY/FSYNC</code> IMU → MCU（硬件锁存）</span>
           <span><code>MIPI CSI-2</code> Camera → RK3588（lane TBD）</span>
           <span><code>MCLK/RESET/PWDN</code> SoC/时钟 → Camera（控制面，TBD）</span>
-          <span><code>UART/SPI timestamp</code> MCU → RK3588（含 IMU samples）</span>
+          <span><code>IMU SPI/I2C</code> IMU → SoC（数据）</span>
+          <span><code>UART/SPI timestamp</code> MCU → SoC（seq/ts/phc_id）</span>
           <span><code>Ethernet/PTP</code> LiDAR/Radar → RK3588</span>
           <span><code>I2C/SPI/GPIO</code> RK3588 → Camera/IMU</span>
           <span><code>UART/SPI control</code> RK3588 → MCU</span>
@@ -1139,7 +1145,7 @@
       "<b>② PTP 分发：</b>MCU GM 通过 PTP/gPTP 向 RK3588、LiDAR、Radar 分发时间；SoC 只做 PTP slave，不再建第二个时间源。",
       "<b>③ 触发/相位：</b>MCU 生成 PWM/EFSYNC/FSIN 给 Camera，FSYNC/CLKIN 给 IMU，PPS/TRIG 可选给 LiDAR/Radar；触发与 PPS 是两件事。",
       "<b>④ 回传/锁存：</b>Camera 回 SoE/STROBE、FS/FE（若引出），IMU 回 DRDY/SPI；MCU 在同一 PHC 上锁存 <code>trigger_ts</code> 并写 event FIFO。",
-      "<b>⑤ 数据：</b>Camera 走 MIPI CSI-2，LiDAR/Radar 走 Ethernet；IMU 样本经 SPI/I2C 进 MCU，连同 <code>{seq, trigger_ts, phc_id}</code> 通过 UART/SPI 送给 RK3588。数据与控制走不同路径。",
+      "<b>⑤ 数据：</b>Camera 走 MIPI CSI-2，IMU 走 SPI/I2C 直接进 SoC，LiDAR/Radar 走 Ethernet；MCU 只发 <code>{seq, trigger_ts, phc_id}</code> 供 SoC 配对。DRDY/FSYNC 仍由 MCU 锁存，数据与控制走不同路径。",
       "<b>⑥ 对齐/融合/记录：</b>RK3588 按 <code>frame_seq</code>/<code>trigger_seq</code> 配对；以 <code>t_cam</code> 为参考做 IMU 插值、LiDAR/Radar 运动补偿，融合后写 NVMe。"
     ];
     const staticText = "静态：MCU 域（时间主域）与 SoC 域（数据/记录域）及全部信号、数据、控制线。点击播放按 1–6 步逐段高亮；PPS/TRIG、SoE、FS/FE 是否引出取决于 sensor/模组。";
