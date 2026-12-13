@@ -1,0 +1,2283 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多模块同步与时序 · RK3588</title>
+<style>
+  :root {
+    --bg: #F3F6F4;
+    --card: #FFFFFF;
+    --ink: #17231E;
+    --muted: #5D6E66;
+    --line: #D6E0DB;
+    --grid: #E8EFEB;
+    --teal: #0F6B57;
+    --teal-soft: #DDEEE8;
+    --amber: #A8611A;
+    --amber-soft: #F6E8D4;
+    --red: #A23B2F;
+    --red-soft: #F4DFDA;
+    --blue: #2B5E8C;
+    --mono: "SF Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 30px 24px 56px; }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: .18em;
+    color: var(--teal);
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 8px 0 8px;
+    font-size: clamp(28px, 4.2vw, 46px);
+    line-height: 1.05;
+    letter-spacing: -.03em;
+    font-weight: 700;
+  }
+  .sub {
+    max-width: 920px;
+    margin: 0 0 18px;
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+  .chip {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+  .chip b { color: var(--teal); font-weight: 600; }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+  }
+  .group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 4px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  button {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    padding: 8px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  button:hover { background: var(--teal-soft); }
+  button.active { background: var(--teal); color: #fff; }
+  button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .readout {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    padding: 10px 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  .exp-control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 12px;
+  }
+  .exp-control label { color: var(--muted); }
+  .exp-control input[type="range"] {
+    width: min(280px, 45vw);
+    accent-color: var(--teal);
+  }
+  .exp-control output {
+    min-width: 64px;
+    font-family: var(--mono);
+    font-weight: 600;
+    color: var(--teal);
+  }
+  .exp-warning { color: var(--red); font-size: 11px; }
+  .overview-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0 0;
+    padding: 8px 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .overview-label {
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  #overview {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 108px;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+  }
+  .imu-mode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 12px;
+    padding: 9px 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 12px;
+  }
+  .imu-mode strong { font-size: 12.5px; }
+  .imu-mode label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .imu-mode input { accent-color: var(--teal); }
+  .imu-mode .imu-note { color: var(--muted); font-size: 11px; }
+  .module-panel {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .module-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .module-head strong { font-size: 13px; }
+  .module-head span { color: var(--muted); font-size: 11.5px; }
+  .module-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 6px 18px;
+  }
+  .module-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    min-width: 0;
+  }
+  .module-row label { display: inline-flex; align-items: center; gap: 5px; min-width: 90px; }
+  .module-row input[type="number"] {
+    width: 58px;
+    padding: 4px 5px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-family: var(--mono);
+  }
+  .module-row select {
+    padding: 4px 5px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 11.5px;
+  }
+  .module-badge {
+    display: inline-block;
+    min-width: 54px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    border: 1px solid var(--line);
+  }
+  .module-badge.hard { color: var(--teal); border-color: var(--teal); background: var(--teal-soft); }
+  .module-badge.soft { color: var(--red); border-color: var(--red); background: var(--red-soft); }
+  .event-inspector {
+    margin: 8px 0 0;
+    padding: 9px 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--muted);
+    min-height: 38px;
+  }
+  .event-inspector b { color: var(--ink); }
+  .event-inspector code { font-family: var(--mono); color: var(--ink); }
+  .stage {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 8px 8px 4px;
+    box-shadow: 0 8px 24px rgba(23, 35, 30, .06);
+  }
+  svg#timeline {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  svg#timeline.dragging { cursor: grabbing; }
+  svg#timeline:focus-visible, svg#overview:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .hint {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 10px 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .hint code { font-family: var(--mono); color: var(--ink); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 14px 0 0;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 12px;
+  }
+  .stat .k {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .12em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .stat .v {
+    display: block;
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.1;
+  }
+  .stat .n { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+  .legend {
+    margin-top: 16px;
+    padding: 18px 20px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .legend h2 { margin: 0 0 4px; font-size: 16px; letter-spacing: -.01em; }
+  .legend > p { margin: 0 0 14px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+  .legend-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 9px 22px;
+  }
+  .lg { display: flex; gap: 9px; align-items: flex-start; min-width: 0; }
+  .lg-key {
+    flex: 0 0 auto;
+    width: 24px; height: 16px; margin-top: 2px;
+    border-radius: 3px;
+  }
+  .k-line-teal { border-top: 2px solid var(--teal); height: 8px; margin-top: 6px; }
+  .k-line-blue { border-top: 2px solid var(--blue); height: 8px; margin-top: 6px; }
+  .k-tick { border-left: 2px solid var(--teal); height: 18px; width: 10px; }
+  .k-band-teal { background: var(--teal-soft); border: 1px solid var(--teal); }
+  .k-band-amber { background: var(--amber-soft); border: 1px solid var(--amber); }
+  .k-diamond {
+    width: 10px; height: 10px; margin: 3px 7px 0;
+    background: var(--red); transform: rotate(45deg);
+  }
+  .k-open {
+    width: 10px; height: 10px; margin: 3px 7px 0;
+    border: 2px solid var(--red); transform: rotate(45deg); background: transparent;
+  }
+  .k-dash {
+    border-top: 2px dashed var(--blue); height: 8px; margin-top: 6px;
+  }
+  .lg b { display: block; font-size: 12.5px; color: var(--ink); }
+  .lg span { display: block; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+  .legend-sub {
+    margin: 16px 0 6px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .1em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .symbol-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 6px 22px;
+  }
+  .glossary {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 14px;
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .glossary dt { font-family: var(--mono); color: var(--ink); font-weight: 600; }
+  .glossary dd { margin: 0; color: var(--muted); }
+  .fusion {
+    margin-top: 26px;
+    padding: 20px 22px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .fusion h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: -.01em; }
+  .fusion h3 { margin: 20px 0 8px; font-size: 13px; color: var(--ink); }
+  .fusion p { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .plain-talk {
+    margin: 12px 0 16px;
+    padding: 14px 16px;
+    background: #F4F9F6;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .plain-talk h3 { margin: 0 0 6px; font-size: 14px; }
+  .plain-talk > p { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .plain-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .plain-step { padding: 8px 9px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .plain-step b { display: block; font-size: 11px; margin-bottom: 4px; color: var(--teal); }
+  .plain-step span { display: block; font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+  .motion-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .motion-box { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .motion-box b { display: block; font-size: 11.5px; margin-bottom: 4px; }
+  .motion-box span { display: block; font-size: 10.5px; line-height: 1.55; color: var(--muted); }
+  .motion-box.ego b { color: var(--teal); }
+  .motion-box.target b { color: var(--amber); }
+  @media (max-width: 1000px) { .plain-steps { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 720px) { .plain-steps, .motion-compare { grid-template-columns: 1fr; } }
+  .scene-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr 1.05fr;
+    gap: 10px;
+    margin: 12px 0 16px;
+  }
+  .scene-panel {
+    padding: 9px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    min-width: 0;
+  }
+  .scene-panel h4 {
+    margin: 0 0 6px;
+    font-size: 11px;
+    color: var(--ink);
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .scene-panel h4 span { color: var(--muted); font-weight: 400; font-family: var(--mono); font-size: 9.5px; }
+  .scene-svg { display: block; width: 100%; height: auto; border-radius: 7px; background: #FBFCFB; }
+  .sensor-stack { display: grid; gap: 7px; }
+  .sensor-card { padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .sensor-card h5 { margin: 0 0 3px; font-size: 10.5px; display: flex; justify-content: space-between; gap: 5px; }
+  .sensor-card h5 span { color: var(--muted); font-family: var(--mono); font-weight: 400; font-size: 8.5px; }
+  .sensor-card svg { display: block; width: 100%; height: auto; }
+  .scene-note { margin: 0 0 12px; padding: 9px 11px; border-left: 3px solid var(--blue); background: #EEF4F9; color: #2F4F68; font-size: 11px; line-height: 1.55; border-radius: 0 7px 7px 0; }
+  .fusion-flow {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 16px;
+  }
+  .flow-step {
+    position: relative;
+    padding: 10px 9px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--bg);
+    min-width: 0;
+  }
+  .flow-step b {
+    display: inline-grid; place-items: center;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--teal); color: #fff;
+    font-family: var(--mono); font-size: 9.5px;
+    margin-bottom: 5px;
+  }
+  .flow-step span { display: block; font-size: 10.5px; line-height: 1.45; color: var(--muted); }
+  .flow-step strong { display: block; font-size: 11px; margin-bottom: 3px; }
+  .fusion-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+    margin: 8px 0 12px;
+  }
+  .fusion-card {
+    padding: 10px 11px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .fusion-card b { display: block; font-size: 11.5px; margin-bottom: 4px; }
+  .fusion-card span { display: block; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+  .fusion-card .tag {
+    display: inline-block; margin-left: 5px; padding: 1px 5px;
+    border-radius: 999px; border: 1px solid var(--line);
+    font-size: 8.5px; color: var(--muted); vertical-align: 1px;
+  }
+  .fusion-math {
+    margin: 8px 0 12px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--teal);
+    background: #F4F9F6;
+    border-radius: 0 8px 8px 0;
+  }
+  .fusion-math pre { margin: 0; overflow-x: auto; font-family: var(--mono); font-size: 10.5px; line-height: 1.6; color: var(--ink); }
+  .plot-wrap { overflow-x: auto; }
+  .fusion-plot { width: 100%; height: auto; display: block; margin: 6px 0 10px; }
+  .fusion-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .fusion-table th, .fusion-table td { border-bottom: 1px solid var(--grid); padding: 6px 7px; text-align: left; vertical-align: top; }
+  .fusion-table th { color: var(--muted); font-weight: 600; font-family: var(--mono); font-size: 9.5px; letter-spacing: .04em; }
+  .fusion-note { margin-top: 10px; padding: 10px 12px; border-left: 3px solid var(--amber); background: #FBF6EE; color: #5B4428; font-size: 11.5px; line-height: 1.6; border-radius: 0 8px 8px 0; }
+  .model {
+    margin-top: 26px;
+    padding: 20px 22px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .model h2 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    letter-spacing: -.01em;
+  }
+  .model p { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .formulas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 7px 26px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  .formulas div { padding: 4px 0; border-bottom: 1px dashed var(--grid); }
+  .formulas b { color: var(--teal); font-weight: 600; }
+  .note {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--amber);
+    background: #FBF6EE;
+    color: #5B4428;
+    font-size: 12.5px;
+    line-height: 1.6;
+    border-radius: 0 8px 8px 0;
+  }
+  .plain-talk {
+    margin: 12px 0 16px;
+    padding: 14px 16px;
+    background: #F4F9F6;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .plain-talk h3 { margin: 0 0 6px; font-size: 14px; }
+  .plain-talk > p { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .plain-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .plain-step { padding: 8px 9px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .plain-step b { display: block; font-size: 11px; margin-bottom: 4px; color: var(--teal); }
+  .plain-step span { display: block; font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+  .motion-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .motion-box { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .motion-box b { display: block; font-size: 11.5px; margin-bottom: 4px; }
+  .motion-box span { display: block; font-size: 10.5px; line-height: 1.55; color: var(--muted); }
+  .motion-box.ego b { color: var(--teal); }
+  .motion-box.target b { color: var(--amber); }
+  @media (max-width: 1000px) { .plain-steps { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 720px) { .plain-steps, .motion-compare { grid-template-columns: 1fr; } }
+  .scene-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr 1.05fr;
+    gap: 10px;
+    margin: 12px 0 16px;
+  }
+  .scene-panel {
+    padding: 9px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    min-width: 0;
+  }
+  .scene-panel h4 {
+    margin: 0 0 6px;
+    font-size: 11px;
+    color: var(--ink);
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .scene-panel h4 span { color: var(--muted); font-weight: 400; font-family: var(--mono); font-size: 9.5px; }
+  .scene-svg { display: block; width: 100%; height: auto; border-radius: 7px; background: #FBFCFB; }
+  .sensor-stack { display: grid; gap: 7px; }
+  .sensor-card { padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .sensor-card h5 { margin: 0 0 3px; font-size: 10.5px; display: flex; justify-content: space-between; gap: 5px; }
+  .sensor-card h5 span { color: var(--muted); font-family: var(--mono); font-weight: 400; font-size: 8.5px; }
+  .sensor-card svg { display: block; width: 100%; height: auto; }
+  .scene-note { margin: 0 0 12px; padding: 9px 11px; border-left: 3px solid var(--blue); background: #EEF4F9; color: #2F4F68; font-size: 11px; line-height: 1.55; border-radius: 0 7px 7px 0; }
+  .sec-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; }
+  .sec-num { font-family: var(--mono); font-size: 11px; color: var(--teal); letter-spacing: .12em; }
+  .table-wrap { overflow-x: auto; }
+  .k-tick-amber { border-left: 2px solid var(--amber); height: 18px; width: 10px; }
+  .stage { overflow-x: auto; }
+
+  @media (max-width: 1000px) {
+    .fusion-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .plain-talk {
+    margin: 12px 0 16px;
+    padding: 14px 16px;
+    background: #F4F9F6;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .plain-talk h3 { margin: 0 0 6px; font-size: 14px; }
+  .plain-talk > p { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .plain-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .plain-step { padding: 8px 9px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .plain-step b { display: block; font-size: 11px; margin-bottom: 4px; color: var(--teal); }
+  .plain-step span { display: block; font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+  .motion-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .motion-box { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .motion-box b { display: block; font-size: 11.5px; margin-bottom: 4px; }
+  .motion-box span { display: block; font-size: 10.5px; line-height: 1.55; color: var(--muted); }
+  .motion-box.ego b { color: var(--teal); }
+  .motion-box.target b { color: var(--amber); }
+  @media (max-width: 1000px) { .plain-steps { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 720px) { .plain-steps, .motion-compare { grid-template-columns: 1fr; } }
+  .scene-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .fusion-flow { grid-template-columns: 1fr 1fr; }
+    .wrap { padding: 20px 14px 40px; }
+    .readout { margin-left: 0; width: 100%; }
+    .hint { flex-direction: column; gap: 2px; }
+    .formulas { grid-template-columns: 1fr; }
+    .stage svg#timeline { min-width: 900px; }
+    .fusion-plot { min-width: 760px; }
+    .scene-panel { overflow-x: auto; }
+    .scene-svg { min-width: 360px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">RK3588 · MULTI-SENSOR TIMING</div>
+  <h1>多模块同步与时序</h1>
+  <p class="sub">PPS、PWM 触发、曝光、readout、IMU 与 RK3588 时间戳的同一时基关系。主图是 1T/2T 细节视窗，下面的总览固定显示完整 0–60 s；所有事件位置由同一个模型计算。</p>
+  <div class="chips">
+    <span class="chip">T_pps = <b>1000 ms</b></span>
+    <span class="chip">T_frame = <b id="chip-frame">33.333 ms</b></span>
+    <span class="chip">T_imu = <b>4.167 ms</b></span>
+    <span class="chip">t_pwm = t_pps + <b>φ（示例 2.0 ms）</b></span>
+    <span class="chip">T_pwm = <b id="chip-pwm">33.333 ms</b> · high = <b>0.2 ms</b> · duty = <b id="chip-duty">0.60%</b></span>
+    <span class="chip">T_exp = <b id="chip-exp">5.0 ms（可调）</b></span>
+    <span class="chip">T_read_global = <b id="chip-readg">22 ms</b></span>
+    <span class="chip">T_row_sweep = <b id="chip-rowsweep">25 ms</b></span>
+  </div>
+
+  <div class="toolbar" role="toolbar" aria-label="时间轴缩放">
+    <div class="group" role="group" aria-label="帧率">
+      <button type="button" data-fps="30" class="active">30 fps</button>
+      <button type="button" data-fps="60">60 fps</button>
+      <button type="button" data-fps="120">120 fps</button>
+    </div>
+    <div class="group">
+      <button type="button" data-view="session">60 s</button>
+      <button type="button" data-view="second">1 s</button>
+      <button type="button" data-view="hundred">100 ms</button>
+      <button type="button" data-view="frame">1T</button>
+      <button type="button" data-view="two">2×T</button>
+      <button type="button" data-view="zoom">10 ms</button>
+    </div>
+    <div class="group">
+      <button type="button" id="zoom-out" aria-label="缩小">−</button>
+      <button type="button" id="zoom-in" aria-label="放大">+</button>
+      <button type="button" id="reset">复位</button>
+    </div>
+    <div class="readout" id="view-readout">0 – 60.0 s</div>
+  </div>
+
+  <div class="exp-control">
+    <label for="exp-slider">曝光时间 T_exp</label>
+    <input id="exp-slider" type="range" min="0.1" max="8.9" step="0.1" value="5.0" aria-label="曝光时间，单位毫秒">
+    <output id="exp-value" for="exp-slider">5.0 ms</output>
+    <span id="exp-warning" class="exp-warning" role="status"></span>
+  </div>
+
+  <div class="module-panel" id="module-panel">
+    <div class="module-head"><strong>可选模块</strong><span>勾选启用；速率可调；同步方式手动选，默认 PTP，硬同步优先。相机/IMU 为基线，始终显示。</span></div>
+    <div class="module-rows">
+      <div class="module-row">
+        <label><input type="checkbox" data-module="lidar_rot"> LiDAR 机械</label>
+        <input type="number" data-rate="lidar_rot" value="10" min="1" max="100" step="1" aria-label="LiDAR 机械速率 Hz">
+        <span>Hz</span>
+        <select data-sync="lidar_rot" aria-label="LiDAR 机械同步方式">
+          <option value="ptp">PTP / gPTP</option><option value="pps">PPS + UTC</option><option value="trigger">外部触发</option><option value="free">自由运行</option>
+        </select>
+        <span class="module-badge hard" data-badge="lidar_rot">PTP · hard</span>
+      </div>
+      <div class="module-row">
+        <label><input type="checkbox" data-module="lidar_solid"> LiDAR 固态</label>
+        <input type="number" data-rate="lidar_solid" value="10" min="1" max="100" step="1" aria-label="LiDAR 固态速率 Hz">
+        <span>Hz</span>
+        <select data-sync="lidar_solid" aria-label="LiDAR 固态同步方式">
+          <option value="ptp">PTP / gPTP</option><option value="pps">PPS + UTC</option><option value="trigger">外部触发</option><option value="free">自由运行</option>
+        </select>
+        <span class="module-badge hard" data-badge="lidar_solid">PTP · hard</span>
+      </div>
+      <div class="module-row">
+        <label><input type="checkbox" data-module="radar_rot"> Radar 机械</label>
+        <input type="number" data-rate="radar_rot" value="20" min="1" max="100" step="1" aria-label="Radar 机械速率 Hz">
+        <span>Hz</span>
+        <select data-sync="radar_rot" aria-label="Radar 机械同步方式">
+          <option value="ptp">PTP / gPTP</option><option value="pps">PPS + UTC</option><option value="trigger">外部触发</option><option value="free">自由运行</option>
+        </select>
+        <span class="module-badge hard" data-badge="radar_rot">PTP · hard</span>
+      </div>
+      <div class="module-row">
+        <label><input type="checkbox" data-module="radar_solid"> Radar 固态</label>
+        <input type="number" data-rate="radar_solid" value="20" min="1" max="100" step="1" aria-label="Radar 固态速率 Hz">
+        <span>Hz</span>
+        <select data-sync="radar_solid" aria-label="Radar 固态同步方式">
+          <option value="ptp">PTP / gPTP</option><option value="pps">PPS + UTC</option><option value="trigger">外部触发</option><option value="free">自由运行</option>
+        </select>
+        <span class="module-badge hard" data-badge="radar_solid">PTP · hard</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="imu-mode" role="radiogroup" aria-label="IMU 同步方案">
+    <strong>IMU 方案</strong>
+    <label><input type="radio" name="imu-mode" value="A" checked> A · ODR/FIFO</label>
+    <label><input type="radio" name="imu-mode" value="B"> B · ODR/FIFO + FSYNC</label>
+    <span class="imu-note" id="imu-mode-note">A：无 FSYNC，按 ODR/FIFO 重建样本；B：FSYNC 相位锚定（首样本延迟 0.5 ms 示例）。</span>
+  </div>
+
+  <div class="stage">
+    <svg id="timeline" viewBox="0 0 1200 700" role="img" tabindex="0" aria-label="可缩放硬件时间轴：PPS、PWM、曝光、readout、IMU 与主机诊断；方向键平移，+/- 缩放">
+      <g id="lane-bg"></g>
+      <g id="grid"></g>
+      <g id="axis"></g>
+      <g id="labels"></g>
+      <g id="data"></g>
+      <g id="cursor"></g>
+    </svg>
+    <div class="hint">
+      <span>时间轴 0–60 s（无负轴） · 悬停/点击标记看事件归属与时间戳来源 · 滚轮缩放 · 拖拽平移 · 双指横移平移 · 双指上下缩放（慢）</span>
+      <span>横轴单位：<code id="unit-label">s</code></span>
+    </div>
+  </div>
+
+  <div class="event-inspector" id="event-inspector" role="status" aria-live="polite">悬停/点击图中标记：显示事件名、所属模块、时刻和时间戳来源。</div>
+
+  <div class="overview-wrap">
+    <span class="overview-label">0–60 s 总览 · 拖动导航</span>
+    <svg id="overview" viewBox="0 0 1200 122" role="img" tabindex="0" aria-label="0 到 60 秒全量总览；方向键移动视窗"></svg>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <section class="legend" aria-labelledby="legend-title">
+    <h2 id="legend-title">图例</h2>
+    <p>横轴是绝对时间 <b>0–60 s</b>；<b>1T / 2T</b> 只是当前视窗，下面总览条始终显示完整 60 s。图例里的 60/1800/14400 是总览的 60 s 数量；1T 视窗只显示对应的一小段（通常 1 个 PPS、1 个 PWM、约 8 个 IMU 样本）。所有 lane 共用同一个 <code>x(t)</code>，同一垂直位置就是同一时刻。</p>
+    <div class="legend-grid">
+      <div class="lg"><span class="lg-key k-tick"></span><div><b>PPS · 1 Hz</b><span>绝对秒参考，不是相机触发。60 s 总览内 60 个；1T 视窗通常只有 1 个。</span></div></div>
+      <div class="lg"><span class="lg-key k-line-blue"></span><div><b>MCU / FPGA</b><span>硬件域：PWM latch、SoE；可选 IMU DRDY / FS/FE 捕获。</span></div></div>
+      <div class="lg"><span class="lg-key k-line-teal"></span><div><b>PWM / trigger</b><span>周期脉冲；上升沿 = trigger_ts。60 s 总览按当前 fps 聚合，1T 视窗内 1 个。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-teal"></span><div><b>Exposure / SoE</b><span>曝光窗口；SoE 是曝光起点，t_cam 是曝光中点（全局）。1T 内 1 个，总览为聚合带。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-amber"></span><div><b>Sensor readout · G / R</b><span>G=全局快门，R=卷帘快门；两者读出终点不同。</span></div></div>
+      <div class="lg"><span class="lg-key k-tick-amber"></span><div><b>IMU · 240 Hz</b><span>每条竖线 = 一个样本；不是 DRDY/读取时刻。60 s 总览内 14400 个，1T 内约 8 个。</span></div></div>
+      <div class="lg"><span class="lg-key k-diamond"></span><div><b>RK3588</b><span>FS/FE 硬件可选；VB2 和软件 ktime 只做诊断。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-teal"></span><span class="lg-key k-band-amber"></span><div><b>可选模块 · LiDAR / Radar</b><span>勾选后出现在主图下方；速率与同步方式可调，Free-run 标红为软同步。</span></div></div>
+    </div>
+    <div class="legend-sub">符号</div>
+    <div class="symbol-grid">
+      <div class="lg"><span class="lg-key k-diamond"></span><div><b>实心菱形</b><span>硬件锁存/触发事件，例如 trigger_ts、vb2_ts。</span></div></div>
+      <div class="lg"><span class="lg-key k-open"></span><div><b>空心菱形</b><span>可选硬件 FS/FE；引脚未引出时不存在。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-teal"></span><div><b>青色带</b><span>全局读出或参考/触发相关窗口。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-amber"></span><div><b>琥珀带</b><span>卷帘读出或 IMU 相关窗口。</span></div></div>
+      <div class="lg"><span class="lg-key k-dash"></span><div><b>蓝色虚线</b><span>t_cam 目标时刻；IMU 在相邻样本间插值到 t_cam。</span></div></div>
+      <div class="lg"><span class="lg-key k-line-teal"></span><div><b>实线/竖线</b><span>时间轴、数据窗口或样本时刻；同一 x 即同一时刻。</span></div></div>
+    </div>
+    <div class="legend-sub">缩写</div>
+    <dl class="glossary">
+      <dt>外参 T_cam_sensor</dt><dd>两个传感器之间的安装位姿（旋转 + 平移），如 T_cam_radar 或 T_cam_lidar；Radar 与 LiDAR 各自标定，不能混用。</dd>
+      <dt>内参 K</dt><dd>相机焦距、主点、畸变参数；把相机坐标系中的 3D 点变成像素。</dd>
+      <dt>投影</dt><dd>用外参把Radar/LiDAR 点变到相机坐标，再用内参变成图像像素或 BEV 坐标。</dd>
+      <dt>关联</dt><dd>决定哪个 Radar/LiDAR 点对应哪个图像目标、bbox、像素或 track；不是投影本身。</dd>
+      <dt>T</dt><dd>帧周期；1T 表示一个完整帧窗口。</dd>
+      <dt>T_exp</dt><dd>曝光时间，AE/手动可调；不是 readout。</dd>
+      <dt>φ</dt><dd>PPS 到 PWM 上升沿的配置 offset，不是 sensor delay。</dd>
+      <dt>duty</dt><dd>T_high / T_pwm；高电平占周期的比例。</dd>
+      <dt>SoE</dt><dd>Start of Exposure，曝光起点。</dd>
+      <dt>FS / FE</dt><dd>主机帧开始/结束，不是曝光起止。</dd>
+      <dt>DRDY / FIFO</dt><dd>IMU 数据就绪/缓冲；不是采样时刻。</dd>
+      <dt>ODR</dt><dd>IMU 输出数据率。</dd>
+      <dt>Doppler v_r</dt><dd>雷达测到的径向速度：目标相对雷达沿视线方向的速度分量，不是完整速度；静止目标在自车运动时也可能有非零 Doppler。</dd>
+      <dt>PHC / RTC</dt><dd>网卡 PTP 硬件时钟 / 实时时钟。</dd>
+      <dt>VB2</dt><dd>V4L2 videobuf2，buffer 完成时间，只做诊断。</dd>
+    </dl>
+  </section>
+
+  <section class="model">
+    <h2>先建立模型，再画图</h2>
+    <p>坐标不是手工摆的：先由下面的关系算出事件时刻，再映射到同一个横轴 <code>x(t)</code>。PPS 是 1 Hz 参考；PHC 是连续计数器，不用 5 ms 刻度表示。</p>
+    <div class="formulas">
+      <div><b>T_pps</b> = 1000 / f_pps = 1000 ms</div>
+      <div><b>T_frame</b> = 1000 / f_frame = <span id="formula-tframe">33.333</span> ms</div>
+      <div><b>T_imu</b> = 1000 / f_imu = 4.167 ms</div>
+      <div><b>t_pwm</b> = t_pps + φ（φ 示例 2.0 ms）</div>
+      <div><b>trigger_ts</b> = t_pwm</div>
+      <div><b>exp_start</b> = t_pwm + t_sensor_delay</div>
+      <div><b>exp_end</b> = exp_start + T_exp</div>
+      <div><b>t_cam</b> = exp_start + T_exp / 2</div>
+      <div><b>ref_mid</b> = exp_start + (rows/2)·t_line + T_exp/2</div>
+      <div><b>fs_hw</b> = readout_start（仅 FS 引脚可锁存时）</div>
+      <div><b>fe_hw_G</b> = readout_start + T_read_global</div>
+      <div><b>fe_hw_R</b> = exp_start + row_sweep + T_exp</div>
+      <div><b>fs_sw / fe_sw</b> = fs_hw/fe_hw + ISR latency（诊断）</div>
+      <div><b>vb2_ts</b> = fe_sw + 0.05 ms</div>
+    </div>
+    <div class="note">φ 是触发板配置的 PPS→PWM 相位偏移（PWM offset），图中取 2.0 ms 示例；<code>T_exp</code> 也会随 AE/光照变化，5.0 ms 只是示例，实际逐帧记录。它不是 <code>t_sensor_delay</code>，也不是占空比。PWM 未与 PPS 锁相时 φ 会漂移，不能视为常数。<br><br><strong>FS/FE 是主机帧边界：</strong>FS 在首帧数据/读出开始后，FE 在最后读出结束后，不是曝光结束。全局和卷帘的读出时间不同：全局是 <code>readout_start + T_read_global</code>，卷帘是 <code>exp_start + row_sweep + T_exp</code>，不应使用同一个 readout 终点。<br><br><strong>IMU：</strong>每条竖线是一个样本时刻，不是 DRDY/读取时刻；<code>t_cam</code> 落在两个样本之间时用插值，采用相邻样本插值，而非最近邻。FSYNC 只对齐相位/打标签，不是“在 FSYNC 时刻采一个样”。<br><br><strong>硬件 vs 软件：</strong>只有 FS/FE 引脚接到 MCU/FPGA 的同一 PHC/RTC/GPS 计数器，才得到 <code>fs_hw/fe_hw</code>。RK3588 RKCIF/RKISP 的 FS/FE 中断只提供 ktime；<code>fs_sw/fe_sw</code> 仅诊断，不参与对齐。没有引出 FS/FE 时，直接不记录它们。模型断言：单帧 33.3 ms 窗口内 PPS 恰好 1 个沿、PWM 恰好 1 个；60 s 窗口内 PPS 恰好 60 个。统计区间按半开 <code>[t0,t1)</code>，所以 1 s 视窗内 t=0 的 PPS 算 1 个、t=1000 ms 的下一个不算。缩放只改视窗，不改事件时刻。</div>
+
+  </section>
+
+  <section class="fusion" id="fusion">
+    <div class="sec-head"><span class="sec-num">F</span><h2>从时间同步到数据融合</h2></div>
+    <p>时间同步只保证时间戳可比；融合还要做参考时刻选择、IMU 插值/预积分、运动补偿、空间投影和数据关联。下面的例子用 Camera 30 fps、Radar 20 Hz、IMU 240 Hz，LiDAR 作为可选模块。</p>
+    <div class="fusion-note"><strong>术语约定：</strong>LiDAR = 激光雷达（905/1550 nm 光）；Radar = 毫米波雷达（24/60/77/79 GHz 无线电）。两者物理介质和点云语义不同，本页不把 LiDAR 统称为 Radar。</div>
+
+    <div class="plain-talk">
+      <h3>时间对齐与融合原则</h3>
+      <p>整体流程为：统一时间基 → 各传感器独立采样 → 选择参考时刻 → 时间对齐与运动补偿 → 空间投影与数据关联。各传感器采样率可以不同，但时间戳必须来自同一时间基；融合不要求时间戳完全一致，而是将各测量映射到同一参考时刻。</p>
+      <div class="plain-steps">
+        <div class="plain-step"><b>1 · 对表</b><span>GPS/PPS 驯服本地计数器，PTP Grandmaster 向 RK3588、Radar、LiDAR 分发时间；各节点使用同一时间基下的 104.9 ms。</span></div>
+        <div class="plain-step"><b>2 · 打节拍</b><span>PPS 是 1 Hz 秒参考；PWM 是 30/60/120 Hz 触发。PWM 上升沿锁存成 trigger_ts，再等 sensor delay 才真正曝光。</span></div>
+        <div class="plain-step"><b>3 · 各自采样</b><span>相机有曝光窗口和中点 t_cam；IMU 按 ODR 输出样本；Radar 按 scan 扫描，每个点有独立的 t_r。采样率不同属于正常配置。</span></div>
+        <div class="plain-step"><b>4 · 搬到同一时刻</b><span>IMU 插值到 t_cam 和 t_r；Radar 点经运动补偿映射到 t_cam；再用外参投影到相机/BEV，最后进行关联与融合。</span></div>
+      </div>
+      <div class="motion-compare">
+        <div class="motion-box ego"><b>自车运动（ego motion）</b><span>相机/Radar/IMU 自己作为刚体的运动，IMU 和轮速能看到。静止世界的点会因为自车运动产生视差；可以用 <code>T_cw(t_cam)·T_wr(t_r)</code> 把同一个世界点搬到参考时刻。</span></div>
+        <div class="motion-box target"><b>目标运动（target motion）</b><span>行人、车辆、机械臂自己的运动，IMU 不测量目标自身运动。自车补偿后目标仍存在残差，需要 Radar Doppler、目标跟踪、光流或运动模型处理。示例将行人设为静止，用于单独验证自车运动补偿。</span></div>
+      </div>
+    </div>
+
+    <h3>场景：同一个行人在多传感器里（本数值例使用 Camera + Radar + IMU）</h3>
+    <div class="scene-grid">
+      <div class="scene-panel">
+        <h4>世界 / BEV <span>ego 2 m/s · target static</span></h4>
+        <svg class="scene-svg" viewBox="0 0 440 300" role="img" aria-label="自车、行人、相机 FOV、Radar 扫描和 LiDAR 点云的世界俯视图">
+          <rect x="0" y="0" width="440" height="300" fill="#FBFCFB"/>
+          <rect x="130" y="0" width="180" height="300" fill="#E8EFEB"/>
+          <line x1="220" y1="0" x2="220" y2="300" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="12 12"/>
+          <line x1="145" y1="0" x2="145" y2="300" stroke="#D6E0DB" stroke-width="1"/>
+          <line x1="295" y1="0" x2="295" y2="300" stroke="#D6E0DB" stroke-width="1"/>
+          <polygon points="220,238 145,64 295,64" fill="#0F6B57" opacity="0.10" stroke="#0F6B57" stroke-width="1" stroke-dasharray="5 4"/>
+          <text x="245" y="78" font-size="9" fill="#0F6B57">Camera FOV</text>
+          <path d="M 220 238 L 330 118 L 360 220 Z" fill="#A8611A" opacity="0.10" stroke="#A8611A" stroke-width="1" stroke-dasharray="4 4"/>
+          <path d="M 220 238 A 95 95 0 0 1 305 160" fill="none" stroke="#A8611A" stroke-width="1" opacity="0.5"/>
+          <path d="M 220 238 A 140 140 0 0 1 340 175" fill="none" stroke="#A8611A" stroke-width="1" opacity="0.3"/>
+          <text x="300" y="205" font-size="9" fill="#A8611A">Radar scan</text>
+          <rect x="190" y="234" width="60" height="38" rx="8" fill="#17231E"/>
+          <rect x="198" y="240" width="44" height="12" rx="4" fill="#D6E0DB"/>
+          <text x="220" y="288" text-anchor="middle" font-size="9" fill="#F3F6F4">ego</text>
+          <circle cx="315" cy="100" r="8" fill="#A23B2F"/>
+          <line x1="315" y1="108" x2="315" y2="136" stroke="#A23B2F" stroke-width="5" stroke-linecap="round"/>
+          <line x1="315" y1="116" x2="300" y2="126" stroke="#A23B2F" stroke-width="3" stroke-linecap="round"/>
+          <line x1="315" y1="116" x2="330" y2="126" stroke="#A23B2F" stroke-width="3" stroke-linecap="round"/>
+          <text x="330" y="94" font-size="9" fill="#A23B2F">pedestrian (static)</text>
+          <g fill="#2B5E8C" opacity="0.8">
+            <circle cx="270" cy="115" r="2"/><circle cx="282" cy="104" r="2"/><circle cx="291" cy="122" r="2"/>
+            <circle cx="305" cy="90" r="2"/><circle cx="332" cy="112" r="2"/><circle cx="342" cy="128" r="2"/>
+            <circle cx="255" cy="132" r="2"/><circle cx="300" cy="150" r="2"/>
+          </g>
+          <text x="240" y="160" font-size="8.5" fill="#2B5E8C">LiDAR</text>
+          <circle cx="310" cy="112" r="4" fill="none" stroke="#A23B2F" stroke-width="1.5"/>
+          <text x="318" y="132" font-size="8.5" fill="#A23B2F">t_r = 120 ms</text>
+          <text x="20" y="22" font-size="9" fill="#0F6B57" font-weight="600">t_cam = 104.9 ms</text>
+          <text x="20" y="35" font-size="8" fill="#5E6E66">曝光 102.4–107.4</text>
+          <line x1="250" y1="222" x2="250" y2="190" stroke="#17231E" stroke-width="1.5"/>
+          <polygon points="250,190 246,198 254,198" fill="#17231E"/>
+          <text x="232" y="222" font-size="8.5" fill="#17231E">v = 2 m/s</text>
+        </svg>
+      </div>
+
+      <div class="scene-panel">
+        <h4>传感器观测 <span>不同时刻</span></h4>
+        <div class="sensor-stack">
+          <div class="sensor-card">
+            <h5>Camera <span>t_cam = 104.9 ms</span></h5>
+            <svg viewBox="0 0 340 118" role="img" aria-label="相机图像中的行人和投影后的 Radar 点">
+              <rect x="0" y="0" width="340" height="72" fill="#DDE9F2"/>
+              <rect x="0" y="72" width="340" height="46" fill="#9FB4A9"/>
+              <path d="M 0 72 L 340 72 L 300 118 L 40 118 Z" fill="#C7D3CC"/>
+              <line x1="170" y1="72" x2="170" y2="118" stroke="#F3F6F4" stroke-width="2" stroke-dasharray="6 7"/>
+              <circle cx="205" cy="40" r="7" fill="#A23B2F"/>
+              <line x1="205" y1="47" x2="205" y2="78" stroke="#A23B2F" stroke-width="6" stroke-linecap="round"/>
+              <rect x="190" y="29" width="32" height="58" fill="none" stroke="#0F6B57" stroke-width="1.5"/>
+              <text x="228" y="34" font-size="8" fill="#0F6B57">person bbox</text>
+              <g fill="#A8611A">
+                <circle cx="198" cy="45" r="2"/><circle cx="208" cy="54" r="2"/><circle cx="202" cy="66" r="2"/>
+              </g>
+              <text x="8" y="14" font-size="8" fill="#2B5E8C">Camera image（示意）</text>
+              <text x="8" y="110" font-size="7.5" fill="#3E4E47">radar points projected into image</text>
+            </svg>
+          </div>
+          <div class="sensor-card">
+            <h5>Radar <span>t_r = 120.0 ms</span></h5>
+            <svg viewBox="0 0 340 104" role="img" aria-label="Radar 极坐标扫描、目标点和多普勒">
+              <line x1="24" y1="88" x2="315" y2="88" stroke="#C7D3CC" stroke-width="1"/>
+              <line x1="24" y1="88" x2="24" y2="10" stroke="#C7D3CC" stroke-width="1"/>
+              <path d="M 24 88 L 260 22 A 240 240 0 0 1 300 68 L 24 88 Z" fill="#A8611A" opacity="0.10" stroke="#A8611A" stroke-width="1" stroke-dasharray="4 4"/>
+              <path d="M 24 88 A 80 80 0 0 1 95 60" fill="none" stroke="#A8611A" opacity="0.4"/>
+              <path d="M 24 88 A 150 150 0 0 1 170 45" fill="none" stroke="#A8611A" opacity="0.3"/>
+              <circle cx="224" cy="53" r="5" fill="#A23B2F"/>
+              <text x="232" y="72" font-size="8" fill="#A23B2F">range 18 m · static target</text>
+              <text x="30" y="18" font-size="8" fill="#2B5E8C">Radar scan（示意）</text>
+              <text x="30" y="100" font-size="7.5" fill="#3E4E47">point time is t_r, not camera time</text>
+            </svg>
+          </div>
+          <div class="sensor-card">
+            <h5>IMU <span>240 Hz</span></h5>
+            <svg viewBox="0 0 340 62" role="img" aria-label="IMU 样本和 t_cam、t_r 插值位置">
+              <line x1="20" y1="42" x2="320" y2="42" stroke="#C7D3CC" stroke-width="1"/>
+              <g stroke="#A8611A" stroke-width="1.6">
+                <line x1="48" y1="30" x2="48" y2="48"/><line x1="82" y1="30" x2="82" y2="48"/>
+                <line x1="116" y1="30" x2="116" y2="48"/><line x1="150" y1="30" x2="150" y2="48"/>
+                <line x1="184" y1="30" x2="184" y2="48"/><line x1="218" y1="30" x2="218" y2="48"/>
+                <line x1="252" y1="30" x2="252" y2="48"/><line x1="286" y1="30" x2="286" y2="48"/>
+              </g>
+              <line x1="84" y1="20" x2="84" y2="54" stroke="#2B5E8C" stroke-width="1.2" stroke-dasharray="3 3"/>
+              <line x1="207" y1="20" x2="207" y2="54" stroke="#A23B2F" stroke-width="1.2" stroke-dasharray="3 3"/>
+              <text x="88" y="16" font-size="8" fill="#2B5E8C">t_cam</text>
+              <text x="211" y="16" font-size="8" fill="#A23B2F">t_r</text>
+              <text x="20" y="60" font-size="7.5" fill="#3E4E47">interpolate IMU at both times</text>
+            </svg>
+          </div>
+          <div class="sensor-card">
+            <h5>LiDAR <span>10 Hz · optional</span></h5>
+            <svg viewBox="0 0 340 50" role="img" aria-label="LiDAR 点云示意">
+              <rect x="20" y="8" width="300" height="30" rx="4" fill="#E8EFEB" stroke="#C7D3CC"/>
+              <g fill="#2B5E8C" opacity="0.65">
+                <circle cx="52" cy="22" r="2"/><circle cx="70" cy="29" r="2"/><circle cx="89" cy="19" r="2"/>
+                <circle cx="112" cy="27" r="2"/><circle cx="130" cy="17" r="2"/><circle cx="150" cy="30" r="2"/>
+                <circle cx="170" cy="21" r="2"/><circle cx="196" cy="27" r="2"/><circle cx="220" cy="18" r="2"/>
+                <circle cx="250" cy="28" r="2"/><circle cx="280" cy="20" r="2"/>
+              </g>
+              <text x="24" y="47" font-size="7.5" fill="#3E4E47">per-point timestamps if available</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="scene-panel">
+        <h4>融合结果 <span>t_cam = 104.9 ms</span></h4>
+        <svg class="scene-svg" viewBox="0 0 440 300" role="img" aria-label="融合后的 BEV：补偿后的 Radar 点、相机框和 fused track">
+          <rect x="0" y="0" width="440" height="300" fill="#FBFCFB"/>
+          <rect x="130" y="0" width="180" height="300" fill="#E8EFEB"/>
+          <line x1="220" y1="0" x2="220" y2="300" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="12 12"/>
+          <polygon points="220,238 145,64 295,64" fill="#0F6B57" opacity="0.10" stroke="#0F6B57" stroke-width="1" stroke-dasharray="5 4"/>
+          <rect x="190" y="234" width="60" height="38" rx="8" fill="#17231E"/>
+          <rect x="198" y="240" width="44" height="12" rx="4" fill="#D6E0DB"/>
+          <text x="220" y="288" text-anchor="middle" font-size="9" fill="#F3F6F4">ego</text>
+          <circle cx="315" cy="100" r="8" fill="#A23B2F"/>
+          <line x1="315" y1="108" x2="315" y2="136" stroke="#A23B2F" stroke-width="5" stroke-linecap="round"/>
+          <line x1="315" y1="116" x2="300" y2="126" stroke="#A23B2F" stroke-width="3" stroke-linecap="round"/>
+          <line x1="315" y1="116" x2="330" y2="126" stroke="#A23B2F" stroke-width="3" stroke-linecap="round"/>
+          <rect x="295" y="88" width="40" height="58" rx="5" fill="none" stroke="#0F6B57" stroke-width="2"/>
+          <text x="340" y="92" font-size="8.5" fill="#0F6B57">fused bbox</text>
+          <circle cx="315" cy="124" r="4" fill="none" stroke="#A8611A" stroke-width="1.4"/>
+          <circle cx="315" cy="108" r="4" fill="#A23B2F"/>
+          <path d="M 315 120 L 315 112" fill="none" stroke="#A8611A" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <polygon points="315,108 311,115 319,115" fill="#A8611A"/>
+          <text x="340" y="132" font-size="8" fill="#A8611A">raw @t_r</text>
+          <text x="340" y="104" font-size="8" fill="#A23B2F">ego-compensated</text>
+          <text x="20" y="22" font-size="9" fill="#0F6B57" font-weight="600">track #7 · target static</text>
+          <text x="20" y="35" font-size="8" fill="#5E6E66">sync=hard/PTP · t_cam=104.9</text>
+          <text x="20" y="270" font-size="8" fill="#2B5E8C">p_cam = T_cw(t_cam) · T_wr(t_r) · p_r</text>
+          <g fill="#2B5E8C" opacity="0.7">
+            <circle cx="270" cy="115" r="2"/><circle cx="282" cy="104" r="2"/><circle cx="291" cy="122" r="2"/>
+            <circle cx="305" cy="90" r="2"/><circle cx="332" cy="112" r="2"/><circle cx="342" cy="128" r="2"/>
+          </g>
+          <text x="20" y="252" font-size="8" fill="#2B5E8C">蓝点 = LiDAR 点云（补偿后）</text>
+        </svg>
+      </div>
+    </div>
+    <div class="scene-note"><strong>图示为示意场景，非实测数据：</strong>本例按全局快门，并将行人设为静止，用于演示自车运动补偿；自车 2 m/s，t_cam=104.9 ms，t_r=120 ms，时间差 15.1 ms，自车位移约 3.0 cm；图中偏移为可视化放大。Radar scan 50 ms 跨约 1.5 个 30 fps 相机帧，同一 scan 可复用给 frame #3 和 frame #4；右图空心琥珀 = 原始 Radar 点 @t_r，实心红 = 自车补偿后 @t_cam；本数值例同时给出 Radar 和 LiDAR 两条路径；Radar 用 p_radar/T_wr/t_r，LiDAR 用 p_lidar/T_wl/t_l，变量和外参不混用；只补偿自车运动，动态目标还需要 Doppler/目标跟踪。</div>
+
+    <div class="fusion-flow">
+      <div class="flow-step"><b>1</b><strong>原始缓冲</strong><span>相机帧、Radar scan/point、IMU 样本、LiDAR 点云；全部带硬件时间戳/区间。</span></div>
+      <div class="flow-step"><b>2</b><strong>选 t_ref</strong><span>通常取相机曝光中点 t_cam；卷帘用参考行中点。</span></div>
+      <div class="flow-step"><b>3</b><strong>IMU 插值</strong><span>在 t_cam、Radar 点 t_r、LiDAR 点 t_l 上插值/预积分，得到运动。</span></div>
+      <div class="flow-step"><b>4</b><strong>运动补偿</strong><span>把 Radar/LiDAR 点从自己的采样时刻变换到 t_ref。</span></div>
+      <div class="flow-step"><b>5</b><strong>投影与关联</strong><span>用外参投到图像/BEV，做 Radar/LiDAR-图像-点云关联。</span></div>
+      <div class="flow-step"><b>6</b><strong>融合与 QA</strong><span>早期/特征级/晚期融合；输出带 t_ref、sync_status 和有效性。</span></div>
+    </div>
+
+    <h3>工程例子：Radar 20 Hz + LiDAR 10 Hz 共用 Camera 参考时刻</h3>
+    <div class="fusion-cards">
+      <div class="fusion-card"><b>Camera · 30 fps</b><span>frame #3（0-based）：曝光 102.4–107.4 ms，<b>t_cam=104.9 ms</b><br>frame #4：曝光 135.7–140.7 ms，<b>t_cam=138.2 ms</b><br><span>同一 radar scan 复用给 #3/#4；本例按全局快门；卷帘用 ref_mid</span></span></div>
+      <div class="fusion-card"><b>Radar · 20 Hz</b><span>scan #2：[100, 150] ms<br>scan 中点 125.0 ms<br>某点 <b>t_r = 120.0 ms</b><br><span>同一 scan 可复用给 frame #3/#4</span></span></div>
+      <div class="fusion-card"><b>IMU · 240 Hz</b><span>融合数值示例按 A（ODR/FIFO）<br>t_cam #3 两侧：104.667 / 108.833 ms<br>t_cam #4 两侧：138.0 / 142.167 ms<br>t_r 两侧：117.167 / 121.333 ms<br>α_cam=0.056，α_r=0.680</span></div>
+      <div class="fusion-card"><b>LiDAR · 10 Hz <span class="tag">点云示例</span></b><span>scan：[100, 200] ms，mid=150 ms<br>某点 <b>t_l=130 ms</b>；IMU 两侧 129.667/133.833 ms，α_l=0.080<br>机械式逐点时间，固态用积分窗口<br><span>与 Radar 并行使用；t_cam #3/#4 都在 scan 内</span></span></div>
+    </div>
+
+    <div class="plot-wrap"><svg class="fusion-plot" viewBox="0 0 1000 300" role="img" aria-label="相机曝光、Radar scan、IMU 样本和 t_cam 参考线的时间对齐示意">
+      <g font-family="var(--mono)" font-size="10">
+        <line x1="40" y1="250" x2="980" y2="250" stroke="#C7D3CC" stroke-width="1.2"/>
+        <text x="40" y="270" fill="#5E6E66" font-size="9">95 ms</text>
+        <text x="972" y="270" fill="#5E6E66" font-size="9" text-anchor="end">170 ms</text>
+
+        <!-- x(t) = 40 + (t - 95) * 940 / 75 -->
+        <rect x="102.7" y="72" width="417.3" height="14" rx="3" fill="#DDEEE8" stroke="#0F6B57"/>
+        <text x="112" y="83" fill="#0F6B57" font-size="9">camera frame [100, 133.3]</text>
+        <rect x="132.8" y="94" width="62.7" height="28" rx="4" fill="#DDEEE8" stroke="#0F6B57"/>
+        <text x="137" y="111" fill="#0F6B57" font-size="9">exposure</text>
+        <text x="137" y="123" fill="#0F6B57" font-size="8.5">102.4–107.4</text>
+        <line x1="164.1" y1="56" x2="164.1" y2="250" stroke="#2B5E8C" stroke-width="1.2" stroke-dasharray="4 4"/>
+        <text x="169" y="52" fill="#2B5E8C" font-size="10" font-weight="600">t_cam #3 = 104.9 ms</text>
+
+        <rect x="519.99" y="72" width="418.7" height="14" rx="3" fill="#DDEEE8" stroke="#0F6B57"/>
+        <text x="529" y="83" fill="#0F6B57" font-size="9">camera frame #4 [133.3, 166.7]</text>
+        <rect x="550.4" y="94" width="62.7" height="28" rx="4" fill="#DDEEE8" stroke="#0F6B57"/>
+        <text x="555" y="111" fill="#0F6B57" font-size="9">exposure</text>
+        <text x="555" y="123" fill="#0F6B57" font-size="8.5">135.7–140.7</text>
+        <line x1="581.7" y1="56" x2="581.7" y2="250" stroke="#2B5E8C" stroke-width="1.2" stroke-dasharray="4 4"/>
+        <text x="586" y="52" fill="#2B5E8C" font-size="10" font-weight="600">t_cam #4 = 138.2 ms</text>
+
+        <rect x="102.7" y="151" width="626.7" height="22" rx="4" fill="#F6E8D4" stroke="#A8611A"/>
+        <text x="112" y="166" fill="#A8611A" font-size="9">radar scan [100, 150]；mid = 125.0</text>
+        <line x1="416.0" y1="148" x2="416.0" y2="180" stroke="#A8611A" stroke-width="1" stroke-dasharray="3 3"/>
+        <circle cx="353.3" cy="162" r="5" fill="#A23B2F"/>
+        <text x="359" y="146" fill="#A23B2F" font-size="9">radar point t_r = 120.0</text>
+        <path d="M 353.3 178 Q 260 225 168 178" fill="none" stroke="#2B5E8C" stroke-width="1.4" stroke-dasharray="4 3"/>
+        <polygon points="164,178 174,173 174,183" fill="#2B5E8C"/>
+        <rect x="188" y="186" width="180" height="12" fill="#FBFCFB" opacity="0.94"/>
+        <text x="190" y="196" fill="#2B5E8C" font-size="9">motion compensation t_r → t_cam</text>
+
+        <g stroke="#A8611A" stroke-width="1.5">
+          <line x1="108.9" y1="210" x2="108.9" y2="232"/><line x1="161.4" y1="210" x2="161.4" y2="232"/>
+          <line x1="213.5" y1="210" x2="213.5" y2="232"/><line x1="265.6" y1="210" x2="265.6" y2="232"/>
+          <line x1="317.7" y1="210" x2="317.7" y2="232"/><line x1="369.8" y1="210" x2="369.8" y2="232"/>
+          <line x1="421.9" y1="210" x2="421.9" y2="232"/><line x1="474.0" y1="210" x2="474.0" y2="232"/>
+          <line x1="526.1" y1="210" x2="526.1" y2="232"/>
+        </g>
+        <text x="108.9" y="246" fill="#A8611A" font-size="9">IMU samples · 240 Hz（104.667 / 108.833 / 117.167 / 121.333 …）</text>
+        <text x="40" y="285" fill="#5E6E66" font-size="9">相机曝光窗口和 Radar scan 都是区间；融合点为 t_cam，而非要求帧号相等。</text>
+      </g>
+    </svg></div>
+
+    <div class="fusion-math">
+      <pre>t_cam = (102.4 + 107.4) / 2 = 104.9 ms
+t_r   = 120.0 ms          # Radar（毫米波雷达）某点的采样时刻
+α_cam = (104.9 - 104.667) / (108.833 - 104.667) = 0.056
+α_r   = (120.0 - 117.167) / (121.333 - 117.167) = 0.680
+α_l   = (130.0 - 129.667) / (133.833 - 129.667) = 0.080
+
+# Radar（毫米波雷达）路径
+p_cam,3 = T_cw(104.9) · T_wr(120.0) · p_radar(120.0)
+p_cam,4 = T_cw(138.2) · T_wr(120.0) · p_radar(120.0)
+# 同一个 Radar scan/point 被 frame #3 和 #4 复用，但两次补偿不同
+# T_wr(t_r) = T_world_ego(t_r) · T_ego_radar：自车在 t_r 的姿态 + Radar 安装外参
+# T_cw(t_cam) = inverse(T_world_camera(t_cam))：世界→相机
+
+# LiDAR（激光雷达）路径，独立变量
+p_cam,3_lidar = T_cw(104.9) · T_wl(130.0) · p_lidar(130.0)
+p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
+# T_wl(t_l) = T_world_ego(t_l) · T_ego_lidar：自车在 t_l 的姿态 + LiDAR 安装外参
+# LiDAR scan [100,200] ms；点 t_l=130 ms；t_cam #3/#4 均在 scan 内
+# 不要把 p_lidar/T_wl/t_l 写成 p_radar/T_wr/t_r
+
+# IMU 负责插值/预积分；外参和时间偏移 Δt 单独标定</pre>
+    </div>
+
+    <p>如果 Radar 只提供整 scan 时间戳，不应将 scan 终点直接与相机中点对齐；20 Hz 的 <code>T_scan=50 ms</code>，端点误差约 25 ms。应先转成 scan 中点或使用逐点/逐 chirp 时间，并记录采用的约定。</p>
+
+    <h3>融合后的数据契约</h3>
+    <div class="table-wrap">
+      <table class="fusion-table"><caption style="caption-side:top;text-align:left;color:var(--muted);font-size:11px;margin-bottom:6px;">融合输出需要记录的字段</caption>
+        <thead><tr><th scope="col">数据</th><th scope="col">必须记录</th><th scope="col">用途</th></tr></thead>
+        <tbody>
+          <tr><td>Camera frame</td><td><code>frame_id, exposure_start/end, t_cam, pose, K</code></td><td>参考时刻、投影、运动补偿</td></tr>
+          <tr><td>Radar</td><td><code>scan_id, scan_start/end, point_time, xyz, Doppler</code></td><td>逐点运动补偿、投影、关联</td></tr>
+          <tr><td>IMU</td><td><code>t_i, gyro, acc</code></td><td>插值、预积分、去畸变</td></tr>
+          <tr><td>LiDAR（可选）</td><td><code>scan_id, scan_start/end, point_time, xyz, intensity</code></td><td>几何/点云融合；机械式逐点时间，固态记录积分窗口</td></tr>
+          <tr><td>标定/同步</td><td><code>T_cam_radar, T_cam_lidar, Δt, phc_id, ptp_offset, sync_status</code></td><td>投影、时间偏移、有效性判断</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="fusion-note"><strong>采样率差异本身不构成丢弃数据的理由：</strong>一个 Radar scan 可以对多个相机帧，一个相机帧也可以对多个 Radar scan；只有同步失锁、时间不确定度超阈值、视场不重叠、遮挡或标定失效时才丢弃/降权。相机无法通过插值恢复某一时刻的真实曝光；可以插值位姿/特征，或提高帧率、使用事件相机，但不能将合成帧作为原始测量。</div>
+  </section>
+
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // Values mirror timing_model.py. The page asserts the pulse counts on load.
+  const MODEL = {
+    f_pps: 1.0,
+    f_frame: 30.0,
+    f_imu: 240.0,
+    phase_pps_to_pwm_ms: 2.0,
+    t_pwm_high_ms: 0.2,
+    t_sensor_delay_ms: 0.4,
+    t_exp_ms: 5.0,
+    t_read_global_ms: 22.0,
+    t_row_sweep_ms: 25.0,
+    rows: 1200,
+    t_fs_latency_ms: 0.2,
+    t_fe_latency_ms: 0.8,
+    imu_phase_ms: 0.5,
+    imu_mode: "A",
+    imu_fsync_to_sample_ms: 0.5,
+    session_ms: 60000.0
+  };
+
+  const T_PPS = 1000 / MODEL.f_pps;
+  let T_FRAME = 1000 / MODEL.f_frame;
+  const T_IMU = 1000 / MODEL.f_imu;
+  let T_LINE = MODEL.t_row_sweep_ms / MODEL.rows;
+
+  const X0 = 170, X1 = 1160, TOP = 64;
+  let BOTTOM = 620;
+  const T_MIN = 0;
+  const T_MAX = MODEL.session_ms;
+  const BASE_LANES = [
+    { key: "pps",     y: 100, title: "PPS",              sub: "1 Hz 参考",             color: "#0F6B57" },
+    { key: "mcu",     y: 170, title: "MCU / FPGA",       sub: "PWM / SoE / DRDY latch", color: "#2B5E8C" },
+    { key: "pwm",     y: 250, title: "PWM / trigger",    sub: "PWM 周期波形",        color: "#0F6B57" },
+    { key: "exp",     y: 330, title: "Exposure / SoE",   sub: "曝光窗口 + 起点",       color: "#0F6B57" },
+    { key: "readout", y: 410, title: "Sensor readout",   sub: "G / R 读出时间分开",   color: "#A8611A" },
+    { key: "imu",     y: 490, title: "IMU",              sub: "tick = 样本 · FSYNC 相位", color: "#A8611A" },
+    { key: "rk",      y: 570, title: "RK3588",           sub: "FS/FE HW 可选 · VB2 诊断", color: "#A23B2F" }
+  ];
+  let LANES = BASE_LANES.slice();
+  const PRESETS = {
+    session: MODEL.session_ms,
+    second: 1000,
+    hundred: 100,
+    frame: T_FRAME,
+    two: 2 * T_FRAME,
+    zoom: 10
+  };
+
+  const COLORS = {
+    teal: "#0F6B57", tealSoft: "#DDEEE8",
+    amber: "#A8611A", amberSoft: "#F6E8D4",
+    red: "#A23B2F", redSoft: "#F4DFDA",
+    blue: "#2B5E8C", ink: "#17231E", muted: "#5D6E66",
+    line: "#D6E0DB", grid: "#E8EFEB", bg: "#FFFFFF"
+  };
+
+  const MODULE_DEFS = {
+    lidar_rot:   { label: "LiDAR 机械", rate: 10, sync: "ptp", kind: "rotary", color: COLORS.teal, selected: false },
+    lidar_solid: { label: "LiDAR 固态", rate: 10, sync: "ptp", kind: "solid",  color: COLORS.teal, selected: false },
+    radar_rot:   { label: "Radar 机械", rate: 20, sync: "ptp", kind: "rotary", color: COLORS.amber, selected: false },
+    radar_solid: { label: "Radar 固态", rate: 20, sync: "ptp", kind: "solid",  color: COLORS.amber, selected: false }
+  };
+  const SYNC_LABELS = { ptp: "PTP / gPTP", pps: "PPS + UTC", trigger: "外部触发", free: "自由运行" };
+  function syncHard(mode) { return mode !== "free"; }
+
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("timeline");
+  const gLaneBg = document.getElementById("lane-bg");
+  const gGrid = document.getElementById("grid");
+  const gAxis = document.getElementById("axis");
+  const gLabels = document.getElementById("labels");
+  const gData = document.getElementById("data");
+  const gCursor = document.getElementById("cursor");
+  const readoutEl = document.getElementById("view-readout");
+  const statsEl = document.getElementById("stats");
+  const unitEl = document.getElementById("unit-label");
+  const expSlider = document.getElementById("exp-slider");
+  const expValue = document.getElementById("exp-value");
+  const expWarning = document.getElementById("exp-warning");
+  const chipExp = document.getElementById("chip-exp");
+  const chipFrame = document.getElementById("chip-frame");
+  const overviewSvg = document.getElementById("overview");
+  const eventInspector = document.getElementById("event-inspector");
+  const imuModeNote = document.getElementById("imu-mode-note");
+  const chipPwm = document.getElementById("chip-pwm");
+  const chipDuty = document.getElementById("chip-duty");
+  const chipReadG = document.getElementById("chip-readg");
+  const chipRowSweep = document.getElementById("chip-rowsweep");
+  const formulaTframe = document.getElementById("formula-tframe");
+
+  let view = { t0: 0, t1: T_FRAME };
+  let cursorT = null;
+  let drag = null;
+  let gesture = null;
+  const activePointers = new Map();
+  const TOUCH_ZOOM_K = 0.0004;
+
+  function el(tag, attrs = {}, text = null) {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v !== null && v !== undefined) n.setAttribute(k, String(v));
+    }
+    if (text !== null) n.textContent = text;
+    return n;
+  }
+  function clear(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+  function append(g, ...nodes) { for (const n of nodes) g.appendChild(n); }
+
+  // Edges at phase + k*period inside the half-open interval [t0, t1).
+  function edges(t0, t1, period, phase = 0) {
+    if (t1 <= t0) return [];
+    const k0 = Math.ceil((t0 - phase) / period - 1e-9);
+    const k1 = Math.ceil((t1 - phase) / period - 1e-9) - 1;
+    const out = [];
+    for (let k = k0; k <= k1; k++) out.push(phase + k * period);
+    return out;
+  }
+
+  function imuPhase() {
+    if (MODEL.imu_mode === "B") {
+      return MODEL.phase_pps_to_pwm_ms + MODEL.t_sensor_delay_ms + MODEL.imu_fsync_to_sample_ms;
+    }
+    return MODEL.imu_phase_ms;
+  }
+  function imuSamples(t0, t1) {
+    return edges(t0, t1, T_IMU, imuPhase());
+  }
+
+  function frameEvents(n) {
+    const tPwm = MODEL.phase_pps_to_pwm_ms + n * T_FRAME;
+    const expStart = tPwm + MODEL.t_sensor_delay_ms;
+    const expEnd = expStart + MODEL.t_exp_ms;
+    const rowSweepEnd = expStart + MODEL.t_row_sweep_ms;
+    const readoutStart = expEnd;
+    const readoutEndGlobal = readoutStart + MODEL.t_read_global_ms;
+    const readoutEndRolling = expStart + MODEL.t_row_sweep_ms + MODEL.t_exp_ms;
+    const readoutEnd = readoutEndRolling;
+    const refRow = Math.floor(MODEL.rows / 2);
+    const refStart = expStart + refRow * T_LINE;
+    const fsHw = readoutStart;
+    const feHwGlobal = readoutEndGlobal;
+    const feHwRolling = readoutEndRolling;
+    const fsSw = fsHw + MODEL.t_fs_latency_ms;
+    const feSwGlobal = feHwGlobal + MODEL.t_fe_latency_ms;
+    const feSwRolling = feHwRolling + MODEL.t_fe_latency_ms;
+    return {
+      tPwm, expStart, expEnd, rowSweepEnd, readoutStart, readoutEnd,
+      readoutEndGlobal, readoutEndRolling, refRow, refStart,
+      tCam: expStart + MODEL.t_exp_ms / 2,
+      refMid: refStart + MODEL.t_exp_ms / 2,
+      fsHw, feHwGlobal, feHwRolling,
+      fsSw, feSwGlobal, feSwRolling,
+      vb2: feSwRolling + 0.05
+    };
+  }
+
+  function framesInView() {
+    const n0 = Math.ceil((view.t0 - MODEL.phase_pps_to_pwm_ms) / T_FRAME - 1e-9);
+    const n1 = Math.ceil((view.t1 - MODEL.phase_pps_to_pwm_ms) / T_FRAME - 1e-9) - 1;
+    return { n0, n1, count: Math.max(0, n1 - n0 + 1) };
+  }
+
+  function x(t) {
+    return X0 + (t - view.t0) / (view.t1 - view.t0) * (X1 - X0);
+  }
+  function tAt(px) {
+    return view.t0 + (px - X0) / (X1 - X0) * (view.t1 - view.t0);
+  }
+  function pxPerMs() {
+    return (X1 - X0) / (view.t1 - view.t0);
+  }
+
+  function spanMs() { return view.t1 - view.t0; }
+
+  function fmtTime(ms) {
+    const span = spanMs();
+    if (span >= 2000) {
+      const s = ms / 1000;
+      return (Math.abs(s) >= 10 ? s.toFixed(1) : s.toFixed(2)) + " s";
+    }
+    if (span >= 10) return ms.toFixed(1) + " ms";
+    return ms.toFixed(2) + " ms";
+  }
+  function viewSpanLabel() {
+    const s = spanMs();
+    if (Math.abs(s - T_FRAME) < Math.max(0.02, T_FRAME * 0.002)) return "1T";
+    if (Math.abs(s - 2 * T_FRAME) < Math.max(0.02, T_FRAME * 0.002)) return "2T";
+    return fmtSpan(s);
+  }
+  function fmtSpan(ms) {
+    if (ms >= 2000) return (ms / 1000).toFixed(ms >= 10000 ? 1 : 2) + " s";
+    if (ms >= 10) return ms.toFixed(2) + " ms";
+    return ms.toFixed(2) + " ms";
+  }
+  function fmtTick(ms, step) {
+    if (spanMs() >= 2000) {
+      const s = ms / 1000;
+      return (step >= 1000 ? s.toFixed(0) : s.toFixed(1)) + "s";
+    }
+    return (step >= 1 ? ms.toFixed(0) : ms.toFixed(1)) + "ms";
+  }
+
+  function niceStep(span) {
+    const raw = span / 8;
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const m = raw / p;
+    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+  }
+
+  function setView(t0, t1) {
+    if (!Number.isFinite(t0) || !Number.isFinite(t1) || t1 <= t0) return;
+    let span = Math.min(Math.max(t1 - t0, 0.5), T_MAX - T_MIN);
+    let a = t0, b = t0 + span;
+    if (a < T_MIN) { b -= a - T_MIN; a = T_MIN; }
+    if (b > T_MAX) { a -= b - T_MAX; b = T_MAX; }
+    a = Math.max(T_MIN, a);
+    view = { t0: a, t1: b };
+    cursorT = null;
+    render();
+  }
+
+  function assertModel() {
+    const ppsFrame = edges(0, T_FRAME, T_PPS).length;
+    const pwmFrame = edges(0, T_FRAME, T_FRAME, MODEL.phase_pps_to_pwm_ms).length;
+    const ppsZoom = edges(0, 10, T_PPS).length;
+    const pwmZoom = edges(0, 10, T_FRAME, MODEL.phase_pps_to_pwm_ms).length;
+    const ppsSession = edges(0, MODEL.session_ms, T_PPS).length;
+    if (ppsFrame !== 1 || pwmFrame !== 1 || ppsZoom !== 1 || pwmZoom !== 1 || ppsSession !== 60) {
+      throw new Error("timing model assertion failed: " +
+        JSON.stringify({ ppsFrame, pwmFrame, ppsZoom, pwmZoom, ppsSession }));
+    }
+  }
+
+  function drawStatic() {
+    clear(gLaneBg);
+    clear(gLabels);
+    LANES.forEach((lane, i) => {
+      append(gLaneBg, el("rect", {
+        x: 0, y: lane.y - 30, width: 1200, height: 60,
+        fill: i % 2 === 0 ? "#FBFCFB" : "#F6F9F7"
+      }));
+      append(gLaneBg, el("line", {
+        x1: 0, y1: lane.y + 30, x2: 1200, y2: lane.y + 30,
+        stroke: COLORS.grid, "stroke-width": 1
+      }));
+      append(gLabels,
+        el("text", { x: 24, y: lane.y - 2, "font-size": 13, "font-weight": 600, fill: COLORS.ink }, lane.title),
+        el("text", { x: 24, y: lane.y + 16, "font-size": 10.5, fill: COLORS.muted, "font-family": "var(--mono)" }, lane.sub)
+      );
+    });
+    append(gLaneBg,
+      el("line", { x1: X0, y1: TOP, x2: X0, y2: BOTTOM, stroke: COLORS.line, "stroke-width": 1 }),
+      el("line", { x1: X1, y1: TOP, x2: X1, y2: BOTTOM, stroke: COLORS.line, "stroke-width": 1 })
+    );
+  }
+
+  function drawAxis() {
+    clear(gGrid);
+    clear(gAxis);
+    const span = spanMs();
+    const step = niceStep(span);
+    const first = Math.ceil(view.t0 / step - 1e-9) * step;
+    append(gAxis, el("line", {
+      x1: X0, y1: TOP, x2: X1, y2: TOP,
+      stroke: COLORS.line, "stroke-width": 1.5
+    }));
+    let lastTick = null;
+    for (let t = first; t <= view.t1 + 1e-9; t += step) {
+      const xx = x(t);
+      lastTick = t;
+      append(gGrid, el("line", {
+        x1: xx, y1: TOP, x2: xx, y2: BOTTOM,
+        stroke: COLORS.grid, "stroke-width": 1
+      }));
+      append(gAxis,
+        el("line", { x1: xx, y1: TOP, x2: xx, y2: TOP + 6, stroke: COLORS.line, "stroke-width": 1.2 }),
+        el("text", {
+          x: xx, y: TOP - 10, "font-size": 10.5, fill: COLORS.muted,
+          "text-anchor": "middle", "font-family": "var(--mono)"
+        }, fmtTick(t, step))
+      );
+    }
+    if (lastTick === null || view.t1 - lastTick > step * 0.35) {
+      append(gAxis, el("text", {
+        x: X1, y: TOP - 10, "font-size": 10.5, fill: COLORS.muted,
+        "text-anchor": "end", "font-family": "var(--mono)"
+      }, fmtTime(view.t1)));
+    }
+    unitEl.textContent = span >= 2000 ? "s" : "ms";
+  }
+
+  function laneNote(lane, text) {
+    append(gData, el("text", {
+      x: X0 + 8, y: lane.y + 28, "font-size": 10, fill: lane.color,
+      "font-family": "var(--mono)", "font-weight": 600
+    }, text));
+  }
+
+  function baseline(lane) {
+    append(gData, el("line", {
+      x1: X0, y1: lane.y + 20, x2: X1, y2: lane.y + 20,
+      stroke: COLORS.line, "stroke-width": 1
+    }));
+  }
+
+  function aggregateBand(lane, y1, y2, text) {
+    append(gData,
+      el("rect", {
+        x: X0, y: y1, width: X1 - X0, height: y2 - y1,
+        fill: lane.color, opacity: 0.10
+      }),
+      el("text", {
+        x: X0 + 10, y: (y1 + y2) / 2 + 4, "font-size": 10.5,
+        fill: lane.color, "font-family": "var(--mono)"
+      }, text)
+    );
+  }
+
+  function relayoutModules() {
+    LANES = BASE_LANES.map(l => ({ ...l }));
+    let y = 640;
+    let lastY = 0;
+    for (const [key, def] of Object.entries(MODULE_DEFS)) {
+      if (!def.selected) continue;
+      LANES.push({
+        key, y,
+        title: def.label,
+        sub: `${def.rate.toFixed(0)} Hz · ${SYNC_LABELS[def.sync]}`,
+        color: syncHard(def.sync) ? def.color : COLORS.red
+      });
+      lastY = y;
+      y += 76;
+    }
+    BOTTOM = lastY ? lastY + 50 : 620;
+    svg.setAttribute("viewBox", `0 0 1200 ${BOTTOM + 40}`);
+    drawStatic();
+    render();
+  }
+
+  function drawModuleLane(lane) {
+    const def = MODULE_DEFS[lane.key];
+    if (!def) return;
+    baseline(lane);
+    const period = 1000 / def.rate;
+    const n0 = Math.ceil(view.t0 / period - 1e-9);
+    const n1 = Math.ceil(view.t1 / period - 1e-9) - 1;
+    const count = Math.max(0, n1 - n0 + 1);
+    const fp = period * pxPerMs();
+    const color = syncHard(def.sync) ? def.color : COLORS.red;
+
+    if (fp < 8) {
+      aggregateBand(lane, lane.y - 10, lane.y + 10,
+        `${def.label} · ${def.rate.toFixed(0)} Hz · period ${period.toFixed(1)} ms · ${SYNC_LABELS[def.sync]}${syncHard(def.sync) ? "" : "（软同步）"}`);
+      return;
+    }
+
+    for (let n = n0; n <= n1; n++) {
+      const start = n * period;
+      const end = start + period * 0.92;
+      if (end < view.t0 || start > view.t1) continue;
+      const a = Math.max(X0, x(start));
+      const b = Math.min(X1, x(end));
+      if (def.kind === "rotary") {
+        const slant = Math.min(30, Math.max(4, (b - a) * 0.18));
+        append(gData, el("path", {
+          d: `M ${a} ${lane.y - 10} L ${b} ${lane.y - 10} L ${Math.max(a + 1, b - slant)} ${lane.y + 10} L ${a + slant} ${lane.y + 10} Z`,
+          fill: color, opacity: 0.14, stroke: color, "stroke-width": 1
+        }));
+      } else {
+        append(gData, el("rect", {
+          x: a, y: lane.y - 10, width: Math.max(1, b - a), height: 20,
+          fill: color, opacity: 0.14, stroke: color, "stroke-width": 1
+        }));
+      }
+
+      // Timestamp marker at scan/frame start.
+      if (start >= view.t0 && start <= view.t1) {
+        const xx = x(start);
+        addEventPoint(xx, lane.y, `${def.label} scan/frame`, def.label, fmtTime(start),
+          `${SYNC_LABELS[def.sync]}${syncHard(def.sync) ? " · 硬同步" : " · 软同步"}`, color);
+        if (def.sync === "ptp") {
+          append(gData, el("polygon", {
+            points: `${xx},${lane.y - 4} ${xx + 4},${lane.y} ${xx},${lane.y + 4} ${xx - 4},${lane.y}`,
+            fill: color
+          }));
+        } else if (def.sync === "pps") {
+          append(gData, el("line", { x1: xx, y1: lane.y - 15, x2: xx, y2: lane.y + 15, stroke: color, "stroke-width": 1.6 }));
+        } else if (def.sync === "trigger") {
+          append(gData, el("polygon", {
+            points: `${xx},${lane.y + 15 - 5} ${xx + 5},${lane.y + 15} ${xx},${lane.y + 15 + 5} ${xx - 5},${lane.y + 15}`,
+            fill: color
+          }));
+        }
+        if (count <= 3 && fp >= 45) {
+          append(gData, el("text", {
+            x: xx + 6, y: lane.y - 13, "font-size": 8.5, fill: color,
+            "font-family": "var(--mono)"
+          }, def.sync === "ptp" ? "PTP" : def.sync === "pps" ? "PPS" : def.sync === "trigger" ? "TRIG" : "FREE"));
+        }
+      }
+    }
+  }
+
+  function drawModuleLanes() {
+    for (const lane of LANES.slice(BASE_LANES.length)) drawModuleLane(lane);
+  }
+
+  function drawMCU() {
+    const lane = LANES[1];
+    baseline(lane);
+    const { n0, n1, count } = framesInView();
+    const fp = T_FRAME * pxPerMs();
+    if (fp >= 8) {
+      for (let n = n0; n <= n1; n++) {
+        const e = frameEvents(n);
+        for (const [t, color, name] of [[e.tPwm, COLORS.red, "PWM latch"], [e.expStart, COLORS.teal, "SoE"]]) {
+          if (t < view.t0 || t > view.t1) continue;
+          append(gData, el("polygon", {
+            points: `${x(t)},${lane.y - 6} ${x(t) + 6},${lane.y} ${x(t)},${lane.y + 6} ${x(t) - 6},${lane.y}`,
+            fill: color
+          }));
+          addEventPoint(x(t), lane.y, name + " · trigger/latch",
+            "MCU/FPGA", fmtTime(t),
+            name === "PWM latch" ? "PWM 上升沿硬件锁存" : "SoE 曝光起点捕获（可选）", color);
+          if (count <= 1 && fp >= 60) {
+            append(gData, el("text", {
+              x: x(t) + 9, y: lane.y + (name === "PWM latch" ? -8 : 14),
+              "font-size": 9, fill: color, "font-family": "var(--mono)"
+            }, name));
+          }
+        }
+      }
+      append(gData, el("text", {
+        x: X0 + 8, y: lane.y - 18, "font-size": 9, fill: COLORS.blue,
+        "font-family": "var(--mono)"
+      }, "PWM/SoE latch；IMU DRDY、FS/FE 若接到这里，也在这条 lane 锁存"));
+    } else {
+      aggregateBand(lane, lane.y - 8, lane.y + 8, "MCU/FPGA: PWM / SoE / IMU DRDY latch (if routed)");
+    }
+  }
+
+  function drawPPS() {
+    const lane = LANES[0];
+    baseline(lane);
+    const pps = edges(view.t0, view.t1, T_PPS, 0);
+    for (const t of pps) {
+      const xx = x(t);
+      append(gData,
+        el("line", { x1: xx, y1: lane.y - 18, x2: xx, y2: lane.y + 18, stroke: COLORS.teal, "stroke-width": 2 }),
+        el("polygon", {
+          points: `${xx},${lane.y - 18 - 5} ${xx + 5},${lane.y - 18} ${xx},${lane.y - 18 + 5} ${xx - 5},${lane.y - 18}`,
+          fill: COLORS.teal
+        })
+      );
+      addEventPoint(xx, lane.y, "PPS edge", "GPS/PPS timebase", fmtTime(t), "1 Hz 硬件 PPS 沿", COLORS.teal);
+    }
+    if (pps.length === 0) {
+      const next = Math.ceil(view.t0 / T_PPS - 1e-9) * T_PPS;
+      append(gData, el("text", {
+        x: X0 + 8, y: lane.y - 18, "font-size": 9.5, fill: COLORS.teal,
+        "font-family": "var(--mono)"
+      }, `PPS 1 Hz · 0 in view · next at ${fmtTime(next)}`));
+    }
+  }
+
+  function drawPWM() {
+    const lane = LANES[2];
+    baseline(lane);
+    const { n0, n1, count } = framesInView();
+    const fp = T_FRAME * pxPerMs();
+    const high = MODEL.t_pwm_high_ms;
+    const duty = high / T_FRAME * 100;
+    const yHigh = lane.y - 14;
+    const yLow = lane.y + 14;
+
+    // Digital waveform: low line across the view, high segments at each PWM pulse.
+    append(gData, el("line", {
+      x1: X0, y1: yLow, x2: X1, y2: yLow, stroke: COLORS.teal, "stroke-width": 1.4
+    }));
+
+    if (fp >= 8) {
+      for (let n = n0; n <= n1; n++) {
+        const e = frameEvents(n);
+        if (e.tPwm > view.t1 || e.tPwm + high < view.t0) continue;
+        const xr = Math.max(X0, x(e.tPwm));
+        const xf = Math.min(X1, x(e.tPwm + high));
+        append(gData,
+          el("line", { x1: xr, y1: yLow, x2: xr, y2: yHigh, stroke: COLORS.teal, "stroke-width": 2 }),
+          el("line", { x1: xr, y1: yHigh, x2: Math.max(xr + 1, xf), y2: yHigh, stroke: COLORS.teal, "stroke-width": 2.4 }),
+          el("line", { x1: xf, y1: yHigh, x2: xf, y2: yLow, stroke: COLORS.teal, "stroke-width": 2 }),
+          el("polygon", {
+            points: `${xr},${yLow - 5} ${xr + 5},${yLow} ${xr},${yLow + 5} ${xr - 5},${yLow}`,
+            fill: COLORS.red
+          })
+        );
+        addEventPoint(xr, lane.y, "trigger_ts", "MCU/FPGA", fmtTime(e.tPwm),
+          "PWM 上升沿锁存 → 相机触发", COLORS.red);
+        if (fp >= 60) {
+          append(gData, el("text", {
+            x: xr + 6, y: yHigh - 6, "font-size": 9.5, fill: COLORS.teal,
+            "font-family": "var(--mono)", "font-weight": 600
+          }, "trigger_ts"));
+        }
+      }
+    } else {
+      const bandY = lane.y - 8;
+      append(gData,
+        el("rect", { x: X0, y: bandY, width: X1 - X0, height: 16, fill: COLORS.tealSoft, stroke: COLORS.teal, "stroke-width": 1, opacity: 0.8 }),
+        el("text", {
+          x: X0 + 10, y: bandY + 12, "font-size": 9.5, fill: COLORS.teal,
+          "font-family": "var(--mono)"
+        }, `${count} pulses · T=${T_FRAME.toFixed(2)} ms · duty=${duty.toFixed(2)}% · φ=${MODEL.phase_pps_to_pwm_ms.toFixed(1)} ms`)
+      );
+    }
+
+    // Parameter note (top-right; clear of the pulse at t=φ).
+    append(gData, el("text", {
+      x: X1, y: lane.y - 20, "font-size": 9.5, fill: COLORS.teal,
+      "text-anchor": "end", "font-family": "var(--mono)", "font-weight": 600
+    }, `T_pwm=${T_FRAME.toFixed(2)} ms · high=${high.toFixed(2)} ms · duty=${duty.toFixed(2)}% · φ=${MODEL.phase_pps_to_pwm_ms.toFixed(1)} ms`));
+  }
+
+  function drawExposure() {
+    const lane = LANES[3];
+    baseline(lane);
+    const { n0, n1, count } = framesInView();
+    const fp = T_FRAME * pxPerMs();
+    if (fp >= 12) {
+      for (let n = n0; n <= n1; n++) {
+        const e = frameEvents(n);
+        if (e.expEnd < view.t0 || e.expStart > view.t1) continue;
+        const a = Math.max(X0, x(e.expStart));
+        const b = Math.min(X1, x(e.expEnd));
+        append(gData,
+          el("rect", { x: a, y: lane.y - 12, width: Math.max(1, b - a), height: 24, fill: COLORS.tealSoft, stroke: COLORS.teal, "stroke-width": 1.2 }),
+          el("line", { x1: x(e.expStart), y1: lane.y - 14, x2: x(e.expStart), y2: lane.y + 14, stroke: COLORS.red, "stroke-width": 1.5 })
+        );
+        addEventPoint(x(e.tCam), lane.y, "t_cam", "derived", fmtTime(e.tCam),
+          "曝光中点 = exp_start + T_exp/2", COLORS.blue);
+        addEventPoint(x(e.expStart), lane.y, "SoE", "Sensor / 触发板", fmtTime(e.expStart),
+          "曝光起点（SoE/STROBE 硬件信号）", COLORS.red);
+        if (fp >= 40) {
+          append(gData, el("line", {
+            x1: x(e.tCam), y1: lane.y - 18, x2: x(e.tCam), y2: lane.y + 18,
+            stroke: COLORS.blue, "stroke-width": 1, "stroke-dasharray": "3 3"
+          }));
+        }
+      }
+      if (fp >= 80) {
+        const e = frameEvents(n0);
+        append(gData, el("text", {
+          x: x(e.tCam) + 5, y: lane.y - 20, "font-size": 9.5, fill: COLORS.blue,
+          "font-family": "var(--mono)", "font-weight": 600
+        }, "t_cam = exp_start + T_exp/2"));
+      }
+    } else {
+      const duty = (MODEL.t_exp_ms / T_FRAME * 100).toFixed(1);
+      aggregateBand(lane, lane.y - 12, lane.y + 12, `exposure fraction = T_exp / T_frame = ${duty}%`);
+    }
+  }
+
+  function drawReadout() {
+    const lane = LANES[4];
+    baseline(lane);
+    const { n0, n1, count } = framesInView();
+    const fp = T_FRAME * pxPerMs();
+    if (fp >= 12) {
+      for (let n = n0; n <= n1; n++) {
+        const e = frameEvents(n);
+        if (e.readoutEndRolling < view.t0 || e.readoutStart > view.t1) continue;
+        const a = Math.max(X0, x(e.readoutStart));
+        const bg = Math.min(X1, x(e.readoutEndGlobal));
+        const br = Math.min(X1, x(e.readoutEndRolling));
+        append(gData,
+          el("rect", { x: a, y: lane.y - 14, width: Math.max(1, bg - a), height: 9, fill: COLORS.tealSoft, stroke: COLORS.teal, "stroke-width": 1 }),
+          el("rect", { x: a, y: lane.y + 3, width: Math.max(1, br - a), height: 9, fill: COLORS.amberSoft, stroke: COLORS.amber, "stroke-width": 1 })
+        );
+        if (fp >= 50) {
+          append(gData,
+            el("text", { x: a + 4, y: lane.y - 7, "font-size": 8.5, fill: COLORS.teal, "font-family": "var(--mono)" }, "G"),
+            el("text", { x: a + 4, y: lane.y + 10, "font-size": 8.5, fill: COLORS.amber, "font-family": "var(--mono)" }, "R")
+          );
+        }
+        if (fp >= 80) {
+          append(gData,
+            el("text", { x: x(e.readoutEndGlobal) - 4, y: lane.y - 6, "font-size": 8.5, fill: COLORS.teal, "text-anchor": "end", "font-family": "var(--mono)" }, "G_end"),
+            el("text", { x: x(e.readoutEndRolling) - 4, y: lane.y + 11, "font-size": 8.5, fill: COLORS.amber, "text-anchor": "end", "font-family": "var(--mono)" }, "R_end")
+          );
+        }
+      }
+    } else {
+      aggregateBand(lane, lane.y - 14, lane.y - 5, "global readout · T_read_global（示例 22 ms）");
+      aggregateBand(lane, lane.y + 3, lane.y + 12, "rolling readout · row_sweep + T_exp");
+    }
+  }
+
+  function drawIMU() {
+    const lane = LANES[5];
+    baseline(lane);
+    const samples = imuSamples(view.t0, view.t1);
+    const fp = T_FRAME * pxPerMs();
+    if (T_IMU * pxPerMs() >= 5) {
+      for (const t of samples) {
+        const xx = x(t);
+        append(gData, el("line", {
+          x1: xx, y1: lane.y - 18, x2: xx, y2: lane.y + 18,
+          stroke: COLORS.amber, "stroke-width": 1.8
+        }));
+        addEventPoint(xx, lane.y, "IMU sample", "IMU", fmtTime(t),
+          "ODR/FIFO 重建的采样时刻（不是 DRDY/读取时刻）", COLORS.amber);
+      }
+      if (fp >= 40) {
+        if (MODEL.imu_mode === "B") {
+          const { n0, n1 } = framesInView();
+          for (let n = n0; n <= n1; n++) {
+            const e = frameEvents(n);
+            if (e.expStart < view.t0 || e.expStart > view.t1) continue;
+            append(gData, el("polygon", {
+              points: `${x(e.expStart)},${lane.y + 18 - 5} ${x(e.expStart) + 5},${lane.y + 18} ${x(e.expStart)},${lane.y + 18 + 5} ${x(e.expStart) - 5},${lane.y + 18}`,
+              fill: COLORS.red
+            }));
+            addEventPoint(x(e.expStart), lane.y + 18, "FSYNC", "相机/触发板 → IMU", fmtTime(e.expStart),
+              "相位对齐/打标签，不是 IMU 样本", COLORS.red);
+          }
+          append(gData, el("text", {
+            x: X0 + 8, y: lane.y - 18, "font-size": 9.5, fill: COLORS.red,
+            "font-family": "var(--mono)"
+          }, "B · FSYNC 相位锚定（首样本 +0.5 ms 示例）"));
+        } else {
+          append(gData, el("text", {
+            x: X0 + 8, y: lane.y - 18, "font-size": 9.5, fill: COLORS.amber,
+            "font-family": "var(--mono)"
+          }, "A · free-run ODR（无 FSYNC）"));
+        }
+        const e = frameEvents(framesInView().n0);
+        if (e.tCam >= view.t0 && e.tCam <= view.t1) {
+          const tc = x(e.tCam);
+          append(gData,
+            el("line", { x1: tc, y1: lane.y - 22, x2: tc, y2: lane.y + 22, stroke: COLORS.blue, "stroke-width": 1.2, "stroke-dasharray": "3 3" }),
+            el("text", { x: tc + 5, y: lane.y + 34, "font-size": 9, fill: COLORS.blue, "font-family": "var(--mono)", "font-weight": 600 }, "t_cam")
+          );
+          addEventPoint(tc, lane.y, "t_cam", "derived", fmtTime(e.tCam),
+            "IMU 插值目标：相机曝光中点", COLORS.blue);
+          const before = [...samples].reverse().find(t => t <= e.tCam);
+          const after = samples.find(t => t >= e.tCam);
+          if (before !== undefined && after !== undefined) {
+            append(gData,
+              el("line", { x1: x(before), y1: lane.y + 24, x2: x(after), y2: lane.y + 24, stroke: COLORS.blue, "stroke-width": 1 }),
+              el("text", { x: (x(before) + x(after)) / 2, y: lane.y + 46, "font-size": 8.5, fill: COLORS.blue, "text-anchor": "middle", "font-family": "var(--mono)" }, "interpolate")
+            );
+          }
+        }
+      }
+    } else {
+      aggregateBand(lane, lane.y - 8, lane.y + 8, `240 Hz ODR · ${samples.length} samples in view`);
+    }
+  }
+
+  function drawHost() {
+    const lane = LANES[6];
+    baseline(lane);
+    const { n0, n1, count } = framesInView();
+    const fp = T_FRAME * pxPerMs();
+    if (fp >= 30) {
+      for (let n = n0; n <= n1; n++) {
+        const e = frameEvents(n);
+        for (const [t, color, name] of [[e.fsHw, COLORS.red, "fs_hw"], [e.feHwGlobal, COLORS.red, "fe_hw_G"], [e.feHwRolling, COLORS.red, "fe_hw_R"], [e.vb2, COLORS.amber, "vb2_ts"]]) {
+          if (t < view.t0 || t > view.t1) continue;
+          const open = name !== "vb2_ts";
+          append(gData, el("polygon", {
+            points: `${x(t)},${lane.y - 6} ${x(t) + 6},${lane.y} ${x(t)},${lane.y + 6} ${x(t) - 6},${lane.y}`,
+            fill: open ? "none" : color,
+            stroke: open ? color : null,
+            "stroke-width": open ? 1.6 : null
+          }));
+          addEventPoint(x(t), lane.y, name,
+            name === "vb2_ts" ? "RK3588" : "MCU/FPGA（FS/FE 引脚）",
+            fmtTime(t),
+            name === "vb2_ts" ? "VB2 完成时间，ktime 诊断" : "FS/FE 硬件锁存（可选）",
+            color);
+          if (count <= 1 && fp >= 80) {
+            if (name === "fs_hw") {
+              append(gData, el("text", {
+                x: x(t) + 9, y: lane.y + 4, "font-size": 9, fill: color,
+                "font-family": "var(--mono)"
+              }, name));
+            } else {
+              const dy = name === "fe_hw_G" ? -8 : name === "fe_hw_R" ? 13 : 26;
+              append(gData, el("text", {
+                x: x(t) - 8, y: lane.y + dy, "font-size": 9, fill: color,
+                "text-anchor": "end", "font-family": "var(--mono)"
+              }, name));
+            }
+          }
+        }
+      }
+      if (count > 1) {
+        append(gData, el("text", {
+          x: X0 + 8, y: lane.y - 18, "font-size": 9.5, fill: COLORS.red,
+          "font-family": "var(--mono)"
+        }, "fs_hw / fe_hw G,R (optional) + vb2_ts once per frame"));
+      }
+    } else {
+      aggregateBand(lane, lane.y - 8, lane.y + 8, "FS/FE HW optional · VB2 / ktime diagnostic only");
+    }
+  }
+
+  function drawCursor() {
+    clear(gCursor);
+    if (cursorT === null || cursorT < view.t0 || cursorT > view.t1) return;
+    const xx = x(cursorT);
+    append(gCursor,
+      el("line", { x1: xx, y1: TOP, x2: xx, y2: BOTTOM, stroke: COLORS.blue, "stroke-width": 1, "stroke-dasharray": "4 4", opacity: .7 }),
+      el("rect", { x: Math.min(xx + 8, X1 - 92), y: TOP - 28, width: 84, height: 20, rx: 4, fill: COLORS.blue }),
+      el("text", {
+        x: Math.min(xx + 48, X1 - 50), y: TOP - 14, "font-size": 10.5,
+        fill: "#FFFFFF", "text-anchor": "middle", "font-family": "var(--mono)"
+      }, fmtTime(cursorT))
+    );
+  }
+
+  const BASE_T_FRAME = 1000 / 30;
+  const BASE_READ_GLOBAL = 22.0;
+  const BASE_ROW_SWEEP = 25.0;
+
+  function applyFps(fps) {
+    const newT = 1000 / fps;
+    if (!Number.isFinite(newT) || newT <= 0) return;
+    MODEL.f_frame = fps;
+    T_FRAME = newT;
+    // Readout numbers are illustrative and scale with the frame period.
+    MODEL.t_read_global_ms = BASE_READ_GLOBAL * newT / BASE_T_FRAME;
+    MODEL.t_row_sweep_ms = BASE_ROW_SWEEP * newT / BASE_T_FRAME;
+    const overhead = MODEL.phase_pps_to_pwm_ms + MODEL.t_sensor_delay_ms;
+    const maxRead = Math.max(0.2, newT - overhead - 0.1);
+    MODEL.t_read_global_ms = Math.min(MODEL.t_read_global_ms, maxRead);
+    MODEL.t_row_sweep_ms = Math.min(MODEL.t_row_sweep_ms, maxRead);
+    T_LINE = MODEL.t_row_sweep_ms / MODEL.rows;
+    const maxG = newT - overhead - MODEL.t_read_global_ms;
+    const maxR = newT - overhead - MODEL.t_row_sweep_ms;
+    MODEL.t_exp_ms = Math.max(0.1, Math.min(MODEL.t_exp_ms, Math.min(maxG, maxR)));
+    expSlider.max = Math.max(0.5, Math.min(8.9, Math.max(maxG, maxR))).toFixed(1);
+    expSlider.value = MODEL.t_exp_ms.toFixed(1);
+    chipFrame.textContent = `${T_FRAME.toFixed(3)} ms`;
+    chipPwm.textContent = `${T_FRAME.toFixed(3)} ms`;
+    chipDuty.textContent = `${(MODEL.t_pwm_high_ms / T_FRAME * 100).toFixed(2)}%`;
+    chipReadG.textContent = `${MODEL.t_read_global_ms.toFixed(2)} ms`;
+    chipRowSweep.textContent = `${MODEL.t_row_sweep_ms.toFixed(2)} ms`;
+    formulaTframe.textContent = T_FRAME.toFixed(3);
+    PRESETS.frame = T_FRAME;
+    PRESETS.two = 2 * T_FRAME;
+    document.querySelectorAll('[data-fps]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.fps) === fps);
+    });
+    setView(0, T_FRAME);
+  }
+
+  function updateExpUI() {
+    const maxG = T_FRAME - (MODEL.phase_pps_to_pwm_ms + MODEL.t_sensor_delay_ms) - MODEL.t_read_global_ms;
+    const maxR = T_FRAME - (MODEL.phase_pps_to_pwm_ms + MODEL.t_sensor_delay_ms) - MODEL.t_row_sweep_ms;
+    expValue.textContent = `${MODEL.t_exp_ms.toFixed(1)} ms`;
+    chipExp.textContent = `${MODEL.t_exp_ms.toFixed(1)} ms（可调）`;
+    chipPwm.textContent = `${T_FRAME.toFixed(3)} ms`;
+    chipDuty.textContent = `${(MODEL.t_pwm_high_ms / T_FRAME * 100).toFixed(2)}%`;
+    const warnings = [];
+    if (MODEL.t_exp_ms > maxR + 1e-9) warnings.push(`rolling > ${MODEL.f_frame}fps（max ${maxR.toFixed(1)} ms）`);
+    if (MODEL.t_exp_ms > maxG + 1e-9) warnings.push(`global > ${MODEL.f_frame}fps（max ${maxG.toFixed(1)} ms）`);
+    expWarning.textContent = warnings.length ? "⚠ " + warnings.join(" · ") : "";
+  }
+
+  function drawOverview() {
+    clear(overviewSvg);
+    const W = 1200;
+    const rows = [
+      { y: 28, label: "PPS · 1 Hz · 60", color: COLORS.teal, kind: "ticks" },
+      { y: 52, label: `PWM · ${MODEL.f_frame.toFixed(0)} Hz · ${Math.round(MODEL.f_frame * 60)} pulses`, color: COLORS.teal, kind: "band" },
+      { y: 76, label: "Exposure · G / R", color: COLORS.amber, kind: "band" },
+      { y: 100, label: `IMU · ${MODEL.f_imu.toFixed(0)} Hz · ${Math.round(MODEL.f_imu * 60)} samples`, color: COLORS.amber, kind: "band" }
+    ];
+    let nextY = 124;
+    for (const [key, def] of Object.entries(MODULE_DEFS)) {
+      if (!def.selected) continue;
+      rows.push({
+        y: nextY,
+        label: `${def.label} · ${def.rate.toFixed(0)} Hz · ${SYNC_LABELS[def.sync]}`,
+        color: syncHard(def.sync) ? def.color : COLORS.red,
+        kind: "band"
+      });
+      nextY += 24;
+    }
+    const H = nextY + 4;
+    overviewSvg.setAttribute("viewBox", `0 0 1200 ${H}`);
+    overviewSvg.style.height = `${Math.max(108, H)}px`;
+
+    for (const row of rows) {
+      append(overviewSvg, el("line", {
+        x1: 0, y1: row.y + 8, x2: W, y2: row.y + 8,
+        stroke: COLORS.line, "stroke-width": 1
+      }));
+      if (row.kind === "ticks") {
+        for (let t = 0; t < 60; t++) {
+          const xx = t / 60 * W;
+          append(overviewSvg, el("line", {
+            x1: xx, y1: row.y - 6, x2: xx, y2: row.y + 8,
+            stroke: row.color, "stroke-width": 1
+          }));
+        }
+      } else {
+        append(overviewSvg, el("rect", {
+          x: 0, y: row.y - 6, width: W, height: 12,
+          fill: row.color, opacity: 0.14
+        }));
+        // Sparse tick marks keep the 0-60 s coverage visible without 1800/14400 nodes.
+        for (let t = 0; t <= 60; t += 5) {
+          const xx = t / 60 * W;
+          append(overviewSvg, el("line", {
+            x1: xx, y1: row.y - 6, x2: xx, y2: row.y + 6,
+            stroke: row.color, "stroke-width": 0.8, opacity: 0.5
+          }));
+        }
+      }
+      append(overviewSvg, el("text", {
+        x: 4, y: row.y - 8, "font-size": 8.2, fill: row.color,
+        "font-family": "var(--mono)", "font-weight": 600
+      }, row.label));
+    }
+
+    for (const [t, label] of [[0, "0s"], [15, "15s"], [30, "30s"], [45, "45s"], [60, "60s"]]) {
+      const xx = t / 60 * W;
+      append(overviewSvg, el("text", {
+        x: xx, y: H - 6, "font-size": 9, fill: COLORS.muted,
+        "text-anchor": t === 0 ? "start" : t === 60 ? "end" : "middle",
+        "font-family": "var(--mono)"
+      }, label));
+    }
+
+    const x0 = view.t0 / T_MAX * W;
+    const x1 = view.t1 / T_MAX * W;
+    append(overviewSvg, el("rect", {
+      x: x0, y: 8,
+      width: Math.max(3, x1 - x0), height: Math.max(96, H - 22),
+      rx: 3, fill: COLORS.teal, opacity: 0.10,
+      stroke: COLORS.teal, "stroke-width": 1.2
+    }));
+    append(overviewSvg, el("text", {
+      x: W - 4, y: 10, "font-size": 8.5, fill: COLORS.teal,
+      "text-anchor": "end", "font-family": "var(--mono)"
+    }, `${fmtSpan(spanMs())} window`));
+  }
+
+  function drawStats() {
+    const pps = edges(view.t0, view.t1, T_PPS, 0).length;
+    const { count } = framesInView();
+    const imu = imuSamples(view.t0, view.t1).length;
+    const items = [
+      ["VIEW SPAN", fmtSpan(spanMs()), `${fmtTime(view.t0)} – ${fmtTime(view.t1)}`],
+      ["PPS", String(pps), pps === 1 ? "1 Hz · exactly one edge" : "1 Hz · edges in view"],
+      ["FPS", MODEL.f_frame.toFixed(0), `T_frame=${T_FRAME.toFixed(2)} ms`],
+      ["PWM PULSES", String(count), `${MODEL.f_frame.toFixed(0)} Hz · pulses in view`],
+      ["PWM DUTY", `${(MODEL.t_pwm_high_ms / T_FRAME * 100).toFixed(2)}%`, `high=${MODEL.t_pwm_high_ms.toFixed(2)} ms / T=${T_FRAME.toFixed(2)} ms`],
+      ["IMU SAMPLES", String(imu), `${MODEL.imu_mode} · 240 Hz ODR`],
+      ["EXPOSURE", String(count), `T_exp = ${MODEL.t_exp_ms.toFixed(1)} ms`]
+    ];
+    statsEl.innerHTML = items.map(([k, v, n]) =>
+      `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span><span class="n">${n}</span></div>`
+    ).join("");
+  }
+
+  let eventPoints = [];
+  function addEventPoint(x, y, label, owner, time, source, color) {
+    eventPoints.push({ x, y, label, owner, time, source, color });
+  }
+  function showEventInspector(p) {
+    if (!p) {
+      eventInspector.textContent = "悬停/点击图中标记：显示事件名、所属模块、时刻和时间戳来源。";
+      eventInspector.style.borderColor = "var(--line)";
+      return;
+    }
+    eventInspector.innerHTML = `<b>${p.label}</b> · 所属：${p.owner} · 时刻：<code>${p.time}</code> · 来源：${p.source}`;
+    eventInspector.style.borderColor = p.color || "var(--line)";
+  }
+  function nearestEvent(evt) {
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const vx = (evt.clientX - r.left) / r.width * 1200;
+    const vy = (evt.clientY - r.top) / r.height * (BOTTOM + 40);
+    let best = null, bestD = 15;
+    for (const p of eventPoints) {
+      const d = Math.hypot(p.x - vx, p.y - vy);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
+  }
+
+  function render() {
+    eventPoints = [];
+    updateExpUI();
+    drawAxis();
+    clear(gData);
+    drawPPS();
+    drawMCU();
+    drawPWM();
+    drawExposure();
+    drawReadout();
+    drawIMU();
+    drawHost();
+    drawModuleLanes();
+    drawCursor();
+    drawStats();
+    drawOverview();
+    readoutEl.textContent = `${viewSpanLabel()}　|　${fmtTime(view.t0)} – ${fmtTime(view.t1)}`;
+    const span = spanMs();
+    document.querySelectorAll("[data-view]").forEach(btn => {
+      const target = PRESETS[btn.dataset.view];
+      btn.classList.toggle("active", Math.abs(span - target) < Math.max(0.02, target * 0.002));
+    });
+  }
+
+  // ---- interactions -------------------------------------------------------
+  function plotWidth() {
+    const w = svg.getBoundingClientRect().width;
+    return Number.isFinite(w) && w > 1 ? w : 1200;
+  }
+  function pointerPx(evt) {
+    const r = svg.getBoundingClientRect();
+    return (evt.clientX - r.left) / plotWidth() * 1200;
+  }
+
+  svg.addEventListener("wheel", (evt) => {
+    evt.preventDefault();
+    const unit = evt.deltaMode === 1 ? 16 : evt.deltaMode === 2 ? 120 : 1;
+    const dx = evt.deltaX * unit;
+    const dy = evt.deltaY * unit;
+
+    // Trackpad horizontal scroll: pan only. Swipe left shows later time,
+    // swipe right shows earlier time; both directions are bounded by 0-60 s.
+    if (Math.abs(dx) > Math.abs(dy) * 0.7) {
+      const span = spanMs();
+      const dt = Math.max(-span, Math.min(span, -dx / plotWidth() * span));
+      setView(view.t0 + dt, view.t1 + dt);
+      return;
+    }
+
+    // Vertical scroll / pinch: slow zoom around the pointer.
+    if (Math.abs(dy) > 0.5) {
+      const px = pointerPx(evt);
+      const t = Math.max(view.t0, Math.min(view.t1, tAt(px)));
+      const factor = Math.exp(Math.max(-300, Math.min(300, dy)) * 0.0008);
+      setView(t - (t - view.t0) * factor, t + (view.t1 - t) * factor);
+    }
+  }, { passive: false });
+
+  function pointerPair() {
+    const pts = [...activePointers.values()];
+    if (pts.length < 2) return null;
+    return { a: pts[0], b: pts[1], x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+  }
+
+  function beginGesture() {
+    const pair = pointerPair();
+    if (!pair) return;
+    gesture = {
+      x: pair.x, y: pair.y,
+      span: spanMs(),
+      center: (view.t0 + view.t1) / 2
+    };
+    drag = null;
+    svg.classList.remove("dragging");
+  }
+
+  svg.addEventListener("pointerdown", (evt) => {
+    if (evt.pointerType === "mouse" && evt.button !== 0) return;
+    activePointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
+    try { svg.setPointerCapture(evt.pointerId); } catch (_) {}
+    if (activePointers.size >= 2) {
+      beginGesture();
+    } else {
+      drag = { id: evt.pointerId, x: evt.clientX, t0: view.t0, t1: view.t1 };
+      svg.classList.add("dragging");
+    }
+  });
+
+  svg.addEventListener("pointermove", (evt) => {
+    if (activePointers.has(evt.pointerId)) {
+      activePointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
+    }
+
+    if (gesture && activePointers.size >= 2) {
+      const pair = pointerPair();
+      if (!pair) return;
+      const dxUser = (pair.x - gesture.x) / plotWidth() * 1200;
+      // Cap one gesture update to one window; prevents a stray pointer event
+      // or a coordinate-unit mismatch from throwing the view far away.
+      const panT = Math.max(-gesture.span, Math.min(gesture.span, -dxUser / (X1 - X0) * gesture.span));
+      // vertical two-finger drag zooms slowly; up = zoom in, down = zoom out
+      const dy = Math.max(-360, Math.min(360, pair.y - gesture.y));
+      const factor = Math.exp(dy * TOUCH_ZOOM_K);
+      const newSpan = gesture.span * Math.max(0.7, Math.min(1.3, factor));
+      const center = gesture.center + panT;
+      setView(center - newSpan / 2, center + newSpan / 2);
+      return;
+    }
+
+    if (drag) {
+      const dx = (evt.clientX - drag.x) / plotWidth() * 1200;
+      const span = drag.t1 - drag.t0;
+      const dt = Math.max(-span, Math.min(span, -dx / (X1 - X0) * span));
+      setView(drag.t0 + dt, drag.t1 + dt);
+      return;
+    }
+
+    cursorT = Math.max(view.t0, Math.min(view.t1, tAt(pointerPx(evt))));
+    drawCursor();
+    showEventInspector(nearestEvent(evt));
+  });
+
+  function endPointer(evt) {
+    activePointers.delete(evt.pointerId);
+    try { svg.releasePointerCapture(evt.pointerId); } catch (_) {}
+
+    if (gesture) {
+      if (activePointers.size >= 2) {
+        beginGesture();
+      } else {
+        gesture = null;
+        drag = null;
+        svg.classList.remove("dragging");
+        const remaining = [...activePointers.entries()][0];
+        if (remaining) {
+          const [id, p] = remaining;
+          drag = { id, x: p.x, t0: view.t0, t1: view.t1 };
+        }
+      }
+      return;
+    }
+
+    if (drag && drag.id === evt.pointerId) {
+      drag = null;
+      svg.classList.remove("dragging");
+    }
+  }
+  svg.addEventListener("pointerup", endPointer);
+  svg.addEventListener("pointercancel", endPointer);
+  svg.addEventListener("pointerleave", () => {
+    if (!drag && !gesture) { cursorT = null; drawCursor(); showEventInspector(null); }
+  });
+
+  svg.addEventListener("click", (evt) => {
+    const p = nearestEvent(evt);
+    if (p) showEventInspector(p);
+  });
+
+  svg.addEventListener("keydown", (evt) => {
+    const span = spanMs();
+    const step = span * 0.1;
+    if (evt.key === "ArrowLeft") {
+      evt.preventDefault(); setView(view.t0 - step, view.t1 - step);
+    } else if (evt.key === "ArrowRight") {
+      evt.preventDefault(); setView(view.t0 + step, view.t1 + step);
+    } else if (evt.key === "+" || evt.key === "=") {
+      evt.preventDefault();
+      const c = (view.t0 + view.t1) / 2, s2 = span / 1.4;
+      setView(c - s2 / 2, c + s2 / 2);
+    } else if (evt.key === "-" || evt.key === "_") {
+      evt.preventDefault();
+      const c = (view.t0 + view.t1) / 2, s2 = span * 1.4;
+      setView(c - s2 / 2, c + s2 / 2);
+    } else if (evt.key === "Home") {
+      evt.preventDefault(); setView(0, T_FRAME);
+    }
+  });
+
+  overviewSvg.addEventListener("keydown", (evt) => {
+    const span = spanMs();
+    if (evt.key === "ArrowLeft" || evt.key === "ArrowRight") {
+      evt.preventDefault();
+      const dt = (evt.key === "ArrowLeft" ? -1 : 1) * span;
+      setView(view.t0 + dt, view.t1 + dt);
+    }
+  });
+
+  svg.addEventListener("dblclick", (evt) => {
+    const t = Math.max(view.t0, Math.min(view.t1, tAt(pointerPx(evt))));
+    const span = Math.max(0.5, spanMs() * 0.5);
+    setView(t - span / 2, t + span / 2);
+  });
+
+  document.querySelectorAll("[data-view]").forEach(btn => {
+    btn.addEventListener("click", () => setView(0, PRESETS[btn.dataset.view]));
+  });
+  document.getElementById("zoom-in").addEventListener("click", () => {
+    const c = (view.t0 + view.t1) / 2;
+    const span = spanMs() / 1.6;
+    setView(c - span / 2, c + span / 2);
+  });
+  document.getElementById("zoom-out").addEventListener("click", () => {
+    const c = (view.t0 + view.t1) / 2;
+    const span = spanMs() * 1.6;
+    setView(c - span / 2, c + span / 2);
+  });
+  document.getElementById("reset").addEventListener("click", () => setView(0, T_FRAME));
+
+  function overviewTime(evt) {
+    const r = overviewSvg.getBoundingClientRect();
+    const w = Number.isFinite(r.width) && r.width > 1 ? r.width : 1200;
+    return Math.max(T_MIN, Math.min(T_MAX, (evt.clientX - r.left) / w * T_MAX));
+  }
+  let overviewDrag = false;
+  overviewSvg.addEventListener("pointerdown", (evt) => {
+    overviewDrag = true;
+    try { overviewSvg.setPointerCapture(evt.pointerId); } catch (_) {}
+    const t = overviewTime(evt);
+    const span = spanMs();
+    setView(t - span / 2, t + span / 2);
+  });
+  overviewSvg.addEventListener("pointermove", (evt) => {
+    if (!overviewDrag) return;
+    const t = overviewTime(evt);
+    const span = spanMs();
+    setView(t - span / 2, t + span / 2);
+  });
+  function endOverview(evt) {
+    overviewDrag = false;
+    try { overviewSvg.releasePointerCapture(evt.pointerId); } catch (_) {}
+  }
+  overviewSvg.addEventListener("pointerup", endOverview);
+  overviewSvg.addEventListener("pointercancel", endOverview);
+  expSlider.addEventListener("input", () => {
+    MODEL.t_exp_ms = parseFloat(expSlider.value);
+    render();
+  });
+  document.querySelectorAll('[data-fps]').forEach(btn => {
+    btn.addEventListener("click", () => applyFps(Number(btn.dataset.fps)));
+  });
+
+  function refreshModuleBadge(key) {
+    const def = MODULE_DEFS[key];
+    const badge = document.querySelector(`[data-badge="${key}"]`);
+    if (!def || !badge) return;
+    badge.textContent = `${SYNC_LABELS[def.sync]} · ${syncHard(def.sync) ? "hard" : "soft"}`;
+    badge.className = `module-badge ${syncHard(def.sync) ? "hard" : "soft"}`;
+  }
+
+  document.querySelectorAll('[data-module]').forEach(cb => {
+    cb.addEventListener("change", () => {
+      const key = cb.dataset.module;
+      MODULE_DEFS[key].selected = cb.checked;
+      relayoutModules();
+    });
+  });
+  document.querySelectorAll('[data-rate]').forEach(input => {
+    input.addEventListener("input", () => {
+      const key = input.dataset.rate;
+      const value = Number(input.value);
+      if (!Number.isFinite(value) || value <= 0) return;
+      MODULE_DEFS[key].rate = Math.max(1, Math.min(100, value));
+      relayoutModules();
+    });
+  });
+  document.querySelectorAll('input[name="imu-mode"]').forEach(radio => {
+    radio.addEventListener("change", () => {
+      MODEL.imu_mode = radio.value;
+      imuModeNote.textContent = MODEL.imu_mode === "B"
+        ? "B：ODR/FIFO + FSYNC 相位锚定（首样本延迟 0.5 ms 为示例，按 IMU 手册/实测）。"
+        : "A：无 FSYNC，按 ODR/FIFO 重建样本时刻；最通用。";
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-sync]').forEach(select => {
+    select.addEventListener("change", () => {
+      const key = select.dataset.sync;
+      MODULE_DEFS[key].sync = select.value;
+      refreshModuleBadge(key);
+      relayoutModules();
+    });
+  });
+
+  // ---- boot ---------------------------------------------------------------
+  try {
+    assertModel();
+  } catch (err) {
+    statsEl.innerHTML = `<div class="stat"><span class="k">MODEL ERROR</span><span class="v">!</span><span class="n">${err.message}</span></div>`;
+    throw err;
+  }
+  function applyHash() {
+    const h = location.hash.replace(/^#/, "");
+    const fpsMap = { "30fps": 30, "60fps": 60, "120fps": 120 };
+    if (fpsMap[h]) { applyFps(fpsMap[h]); return; }
+    const map = { "60s": "session", "1s": "second", "100ms": "hundred", "1t": "frame", "2t": "two", "10ms": "zoom" };
+    setView(0, PRESETS[map[h] || "frame"]);
+  }
+  window.addEventListener("hashchange", applyHash);
+  drawStatic();
+  applyHash();
+})();
+</script>
+</body>
+</html>

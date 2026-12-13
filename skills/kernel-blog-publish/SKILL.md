@@ -10,6 +10,18 @@ description: 发布文章到 kernel-blog（Linux 内核玩家博客 + 公众号�
 
 博客与公众号共用同一份 source：`src/content/posts/*.md` 的 blocks 结构。
 
+## 硬性规则：人工撰写的文章，先给预览链接
+
+**任何由人发起撰写的文章（站长手记、公众号稿、非自动化产出的内容），在提交之前必须先起本地服务并把链接给用户，等用户明确确认后才 commit。**
+
+```bash
+npm run dev          # astro dev，默认 http://localhost:4321
+```
+
+- 链接格式：`http://localhost:4321/posts/<slug>/`
+- 未得到用户确认，不要 `git commit`——post-commit 会直接触发构建和上线。
+- 自动化产出的内容（kernel-patch-radar 日报/周报）按原有流程走，不受此条约束。
+
 ## 发布步骤
 
 ### 1. 先同步
@@ -29,13 +41,20 @@ cd ~/ws-mac/github/kernel-blog && git pull --rebase
 title: "标题（可中文）"
 date: "YYYY-MM-DD"
 desc: "一句话摘要"
-column: "daily"        # daily | weekly | monthly | journal
-tags: ["net", "media", "DRM", "mm", "fs", "PCI", "LSM", "block", "arch", "sched"]
+column: "daily"        # daily|weekly|monthly|quarterly|yearly|english|journal
+tags: ["net", "media"]  # 必须落在该栏目的受控词表内，见下方规则 4
 blocks:
   - type: hook
     text: >-
       开篇导语，支持内联 HTML：<strong>加粗</strong>、<mark>主色强调</mark>、<code>行内代码</code>
+
+  - type: closing
+    tagline: "结尾一句话"
+    source: "出处"
+---
 ```
+
+**注意最后的 `---`**：整篇文章的内容都在 frontmatter 里（`blocks` 是 frontmatter 的一部分），文件末尾必须有闭合的 `---`。
 
 ### 3. blocks 可用类型（12 种）
 
@@ -56,10 +75,28 @@ blocks:
 
 `points[]` 的元素是 `{label, text}`。
 
-### 4. 两条硬规则（校验会拦）
+### 4. 五条硬规则（校验会拦）
 
-1. **code 块的 text 用 `|-` 不能用 `>-`**。折叠标量会把多行压成一行，`validate-blocks.mjs` 源码级扫描直接报错。
-2. **image 块的 src 必须指向** `kernelplayer.oss-cn-beijing.aliyuncs.com`，且文件必须真实存在（构建期发 HEAD 请求，404 即失败）。无 src 只写 alt 是合法的文字占位。
+1. **frontmatter 必须以 `---` 收尾**。漏掉结尾的 `---`，Astro 会把整篇当成无 frontmatter，报的却是「title/date/desc/tags Required」——错误信息误导性极强，实际原因是没闭合。
+2. **code 块的 text 用 `|-` 不能用 `>-`**。折叠标量会把多行压成一行，`validate-blocks.mjs` 源码级扫描直接报错。
+3. **image 块的 src 必须指向** `kernelplayer.oss-cn-beijing.aliyuncs.com`，且文件必须真实存在（构建期发 HEAD 请求，404 即失败）。无 src 只写 alt 是合法的文字占位。
+4. **`tags` 按栏目走受控词表**（定义在 `src/column.ts`，不在表内会被 Astro schema 拒绝）：
+
+   | column | 可用 tags |
+   |---|---|
+   | `daily` 日报 | media、DRM、mm、PCI、net、fs、virtio、Rust、LSM、block、arch、sched、driver-core |
+   | `weekly` 周报 | 内存管理、进程调度、PCI/总线、架构动向、版本/发布、社区/生态 |
+   | `monthly` 月报 | 月度盘点、趋势观察、数据指标 |
+   | `quarterly` 季报 | 季度盘点、趋势观察、里程碑 |
+   | `yearly` 年报 | 年度盘点、生态回顾、里程碑 |
+   | `english` 内核英语 | 标题解析、术语卡、地道表达、阅读、写作、口语 |
+   | `journal` 站长手记 | 日志、教程、笔记、感谢、随想 |
+
+   报错长这样：`tags: 标签「X」不在 journal 栏目受控词表内。可用：...`
+
+5. **`english` 栏目额外要求 `focus`**：`focus` 必填且在词表内，而且必须同时出现在 `tags` 里（主维度）。
+
+**block 必填字段（构建期校验）**：`headline`/`highlight` 要有 `points[]`；`toc`/`more` 要有 `items[]`；`hook`/`paragraph`/`quote`/`code` 要有 `text`；`closing` 要有 `tagline`；`image` 要有 `alt`；`exercise` 要有 `text` 和 `answer`。
 
 ### 5. 封面与配图
 
@@ -75,6 +112,8 @@ npm run oss cover.png kernel-blog/YYYY-MM-DD/cover.png
 npm run prebuild     # 跑 validate-blocks.mjs
 npm run dev          # http://localhost:4321
 ```
+
+人工撰写的文章，**把 `http://localhost:4321/posts/<slug>/` 给用户，等确认后再进第 7 步**。
 
 ### 7. 提交（自动上线）
 

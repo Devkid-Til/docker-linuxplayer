@@ -26,6 +26,19 @@ TODAY=$(date +%Y-%m-%d)
 POST_STAGED=$(echo "$STAGED" | grep -E "^src/content/posts/${TODAY}-.*\.md$" | head -1)
 RADAR_SRC="/tmp/radar-${TODAY}.txt"
 
+# 只有雷达类栏目（daily 及其周/月/季/年衍生）受本门禁约束。
+# 人工撰写的栏目（journal 站长手记、english 内核英语）不是雷达产出，没有也无需雷达源，
+# 否则同一天发一篇手记就会被误判成日报并卡住提交。
+if [ -n "$POST_STAGED" ]; then
+  POST_COLUMN=$(grep -m1 '^column:' "$POST_STAGED" | tr -d '"' | awk '{print $2}')
+  case "${POST_COLUMN:-daily}" in
+    journal|english)
+      echo "[pre-commit] ① 跳过：${POST_STAGED} 属于 ${POST_COLUMN} 栏目，非雷达产出"
+      POST_STAGED=""
+      ;;
+  esac
+fi
+
 # 周报/月报等「跨周期」文章：内容来自整整一周/一月的邮件，用当天单日快照校验
 # 必然 9/9 全部"未命中"（2026-10-25 实测误报）。这类文章改用周窗口作校验源。
 #   周报约定：文件名以 -weekly-radar.md 结尾

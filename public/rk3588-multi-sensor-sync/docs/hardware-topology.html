@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RK3588 多传感器参考硬件拓扑</title>
+<style>
+  :root{
+    --bg:#F3F6F4; --card:#FFFFFF; --ink:#17231E; --muted:#5D6E66;
+    --line:#D6E0DB; --grid:#E8EFEB; --teal:#0F6B57; --teal-soft:#DDEEE8;
+    --amber:#A8611A; --amber-soft:#F6E8D4; --red:#A23B2F; --red-soft:#F4DFDA;
+    --blue:#2B5E8C; --blue-soft:#E1EBF4; --mono:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1320px;margin:0 auto;padding:30px 24px 56px}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--teal);text-transform:uppercase}
+  h1{margin:8px 0 8px;font-size:clamp(28px,4vw,44px);line-height:1.08;letter-spacing:-.03em}
+  .lead{max-width:980px;margin:0 0 8px;font-size:15px;line-height:1.65;color:var(--muted)}
+  .assume{max-width:980px;margin:0 0 20px;font-size:12.5px;line-height:1.6;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 8px;box-shadow:0 8px 24px rgba(23,35,30,.05)}
+  .card-scroll{overflow-x:auto}
+  svg{display:block;width:100%;height:auto;min-width:1100px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:8px 4px 4px;font-size:11.5px;color:var(--muted)}
+  .lg{display:flex;align-items:center;gap:6px}
+  .sw{display:inline-block;width:30px;height:0;border-top:3px solid var(--teal)}
+  .sw.dash{border-top-style:dashed;border-top-color:var(--amber)}
+  .sw.dot{border-top-style:dotted;border-top-color:var(--red)}
+  .sw.grey{border-top-color:#8A9A92}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;margin:12px 0;box-shadow:0 6px 18px rgba(23,35,30,.04)}
+  .panel h3{margin:4px 0 2px;font-size:14px}
+  .panel .cap{margin:0 0 6px;color:var(--muted);font-size:11.5px;line-height:1.5}
+  .panel svg{min-width:1000px}
+  .panel-scroll{overflow-x:auto}
+  h2{margin:26px 0 8px;font-size:18px;letter-spacing:-.01em}
+  h3{margin:20px 0 6px;font-size:13px}
+  p{margin:0 0 10px;color:var(--muted);font-size:12.5px;line-height:1.65}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:11.5px;background:var(--card)}
+  th,td{border-bottom:1px solid var(--grid);padding:7px 8px;text-align:left;vertical-align:top}
+  th{font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;color:var(--muted);font-weight:600;background:#FBFCFB}
+  code{font-family:var(--mono);font-size:11px;color:var(--ink)}
+  .tbd{display:inline-block;padding:1px 5px;border:1px solid var(--amber);background:var(--amber-soft);color:var(--amber);border-radius:999px;font-family:var(--mono);font-size:8.5px;white-space:nowrap}
+  .note{margin:14px 0 0;padding:10px 12px;border-left:3px solid var(--amber);background:#FBF6EE;color:#5B4428;font-size:11.5px;line-height:1.6;border-radius:0 8px 8px 0}
+  .note.blue{border-left-color:var(--blue);background:#EEF4F9;color:#2F4F68}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  svg text{pointer-events:none}
+  [data-node]{cursor:pointer;transition:opacity .15s,stroke-width .15s}
+  [data-edge]{cursor:pointer}
+  [data-edge]:hover{stroke-width:4}
+  [data-edge].selected{stroke-width:5;filter:drop-shadow(0 0 4px rgba(43,94,140,.55))}
+  [data-node]:hover{stroke-width:3.5}
+  [data-node].selected{stroke-width:4.5;filter:drop-shadow(0 0 5px rgba(15,107,87,.55))}
+  .hw-inspector{margin:10px 0 0;padding:11px 13px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:12px;line-height:1.6;color:var(--muted)}
+  .hw-inspector b{color:var(--ink)}
+  .hw-inspector code{font-family:var(--mono)}
+  .hw-reset{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:4px 9px;font:inherit;font-size:11px;cursor:pointer;margin-left:8px}
+  .sources{margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:11.5px;line-height:1.8}
+  .sources a{color:var(--blue);text-decoration:none;border-bottom:1px solid rgba(43,94,140,.3)}
+  .sources a:hover{border-bottom-color:var(--blue)}
+  @media(max-width:800px){.wrap{padding:20px 14px 40px}.grid2{grid-template-columns:1fr}svg{min-width:1000px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">RK3588 · REFERENCE HARDWARE TOPOLOGY</div>
+  <h1>多传感器参考硬件拓扑</h1>
+  <p class="lead">板级模块、信号方向、接口类型与关键寄存器触点。此页是参考拓扑，不是最终原理图；所有未确认的引脚、连接器、电平、器件型号和寄存器地址均标为 TBD。</p>
+  <p class="assume">当前假设：4–6 路 MIPI 相机；Radar / LiDAR 为可选模块；触发/时间戳板为 MCU 或 FPGA（TBD）；GNSS 提供 PPS + UART；RK3588 作为主机与数据记录端。</p>
+
+  <div class="note blue" style="margin-bottom:12px">
+    <strong>唯一时间源（本参考拓扑）：</strong>GNSS/PPS + OCXO 驯服触发/时间戳板；该板作为 <code>PTP Grandmaster</code>。RK3588、LiDAR、Radar 为 PTP slave；Camera/IMU 走触发/SoE/DRDY 硬件锁存，不接 PTP。若某个 LiDAR/Radar 不支持 PTP，则回退到 GM 的 PPS/trigger，并在接口矩阵中标 TBD。
+  </div>
+
+  <div class="panel">
+    <h3>A · 时间基与 PTP 主从</h3>
+    <p class="cap">绝对参考只有 GNSS/PPS；PTP GM 只有触发/时间戳板。其他节点要么是 PTP slave，要么是硬件触发/锁存，不能各自再建一个时间源。</p>
+    <div class="panel-scroll">
+    <svg viewBox="0 0 1200 300" role="img" aria-label="时间基与 PTP 主从拓扑：GNSS/PPS 到触发板 GM，再分发到 RK3588、LiDAR、Radar">
+      <defs><marker id="p1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#2B5E8C"/></marker><marker id="p1t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#0F6B57"/></marker></defs>
+      <rect data-node="gnss" x="30" y="110" width="180" height="90" rx="8" fill="#E2F0EA" stroke="#0F6B57" stroke-width="1.5"/>
+      <text x="46" y="140" font-size="14" font-weight="700">GNSS</text>
+      <text x="46" y="162" font-size="10.5" fill="#5D6E66">PPS + UTC/UART</text>
+      <text x="46" y="182" font-size="10" fill="#A8611A">model/level TBD</text>
+
+      <rect data-node="gm" x="260" y="80" width="290" height="150" rx="9" fill="#FBFCFB" stroke="#0F6B57" stroke-width="2"/>
+      <text x="278" y="108" font-size="14" font-weight="700">Trigger / Timestamp Board</text>
+      <text x="278" y="130" font-size="11" fill="#0F6B57" font-weight="700">PTP Grandmaster</text>
+      <text x="278" y="150" font-size="10.5" fill="#5D6E66">GPS-disciplined PHC/counter</text>
+      <text x="278" y="168" font-size="10.5" fill="#5D6E66">TCXO/OCXO + DAC/EFC</text>
+      <text x="278" y="188" font-size="10" fill="#A8611A">MCU/FPGA TBD</text>
+
+      <line data-edge="e-pps" data-signal="PPS/UART" data-role="GNSS → Trigger board：绝对参考" x1="210" y1="155" x2="260" y2="155" stroke="#2B5E8C" stroke-width="2.4" marker-end="url(#p1b)"/>
+      <text x="214" y="146" font-size="9.5" fill="#2B5E8C">PPS/UART</text>
+
+      <line data-edge="e-ptp" data-signal="PTP/gPTP" data-role="GM → PTP bus" x1="550" y1="155" x2="620" y2="155" stroke="#2B5E8C" stroke-width="3" marker-end="url(#p1b)"/>
+      <line x1="620" y1="70" x2="620" y2="235" stroke="#2B5E8C" stroke-width="2" stroke-dasharray="6 4"/>
+      <line data-edge="e-ptp-rk" data-signal="PTP/gPTP" data-role="GM → RK3588 PHC slave" x1="620" y1="80" x2="740" y2="80" stroke="#2B5E8C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#p1b)"/>
+      <line data-edge="e-ptp-lidar" data-signal="PTP/gPTP" data-role="GM → LiDAR slave" x1="620" y1="155" x2="740" y2="155" stroke="#2B5E8C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#p1b)"/>
+      <line data-edge="e-ptp-radar" data-signal="PTP/gPTP" data-role="GM → Radar slave" x1="620" y1="230" x2="740" y2="230" stroke="#2B5E8C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#p1b)"/>
+      <text x="626" y="62" font-size="9.5" fill="#2B5E8C">PTP/gPTP</text>
+
+      <rect data-node="rk" x="740" y="45" width="300" height="70" rx="7" fill="#E1EBF4" stroke="#2B5E8C"/>
+      <text x="756" y="70" font-size="12.5" font-weight="700">RK3588 GMAC / PHC</text>
+      <text x="756" y="90" font-size="10.5" fill="#5D6E66">PTP slave；FS/FE = ktime 诊断</text>
+      <rect data-node="lidar" x="740" y="120" width="300" height="70" rx="7" fill="#E1EBF4" stroke="#2B5E8C"/>
+      <text x="756" y="145" font-size="12.5" font-weight="700">LiDAR（激光雷达）</text>
+      <text x="756" y="165" font-size="10.5" fill="#5D6E66">PTP slave / PPS 回退</text>
+      <rect data-node="radar" x="740" y="195" width="300" height="70" rx="7" fill="#E1EBF4" stroke="#2B5E8C"/>
+      <text x="756" y="220" font-size="12.5" font-weight="700">Radar（毫米波雷达）</text>
+      <text x="756" y="240" font-size="10.5" fill="#5D6E66">PTP slave / PPS 回退</text>
+
+      <text x="740" y="288" font-size="9.5" fill="#5D6E66">Camera / IMU 不接 PTP：由触发板 PWM/FSYNC + SoE/DRDY 硬件锁存。</text>
+    </svg></div>
+  </div>
+
+  <div class="panel">
+    <h3>B · 触发与硬件锁存</h3>
+    <p class="cap">触发板产生 PWM/FSYNC/PPS，传感器回 SoE/DRDY/FS-FE；每条触发/回传信号有独立方向，不经过 RK3588 软件路径。</p>
+    <div class="panel-scroll">
+    <svg viewBox="0 0 1200 380" role="img" aria-label="触发与硬件锁存拓扑：触发板向相机、IMU、LiDAR、Radar 发触发，传感器回 SoE、DRDY、FS/FE">
+      <defs><marker id="p2t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#0F6B57"/></marker><marker id="p2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#A8611A"/></marker></defs>
+      <rect data-node="gm" x="30" y="30" width="250" height="320" rx="9" fill="#FBFCFB" stroke="#0F6B57" stroke-width="2"/>
+      <text x="48" y="58" font-size="14" font-weight="700">Trigger / Timestamp</text>
+      <text x="48" y="78" font-size="11" fill="#5D6E66">PWM / FSYNC / PPS generator</text>
+      <text x="48" y="98" font-size="11" fill="#5D6E66">HW latch + event FIFO</text>
+      <text x="48" y="120" font-size="10" fill="#A8611A">MCU/FPGA TBD</text>
+      <text x="48" y="150" font-size="10.5" fill="#0F6B57">输出 → 传感器</text>
+      <text x="48" y="170" font-size="10.5" fill="#A8611A">← SoE/DRDY/FS-FE</text>
+      <text x="48" y="205" font-size="10.5" fill="#5D6E66">seq + tick + edge</text>
+      <text x="48" y="225" font-size="10.5" fill="#5D6E66">UART/SPI → RK3588</text>
+
+      <rect data-node="camera" x="620" y="30" width="270" height="62" rx="7" fill="#FBFCFB" stroke="#0F6B57"/>
+      <text x="636" y="52" font-size="12" font-weight="700">Camera ×4–6</text>
+      <text x="636" y="70" font-size="10" fill="#5D6E66">PWM / EFSYNC / FSIN；SoE 回传</text>
+      <line data-edge="e-trig-cam" data-signal="PWM/EFSYNC/FSIN" data-role="Trigger board → Camera" x1="280" y1="50" x2="620" y2="50" stroke="#0F6B57" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#p2t)"/>
+      <line data-edge="e-soe" data-signal="SoE/STROBE" data-role="Camera → Trigger board 硬件锁存" x1="620" y1="78" x2="280" y2="78" stroke="#A8611A" stroke-width="2" stroke-dasharray="3 4" marker-end="url(#p2a)"/>
+      <text x="380" y="42" font-size="9.5" fill="#0F6B57">PWM/EFSYNC/FSIN</text>
+      <text x="380" y="92" font-size="9.5" fill="#A8611A">SoE/STROBE</text>
+
+      <rect data-node="imu" x="620" y="115" width="270" height="62" rx="7" fill="#FBFCFB" stroke="#A8611A"/>
+      <text x="636" y="137" font-size="12" font-weight="700">IMU</text>
+      <text x="636" y="155" font-size="10" fill="#5D6E66">FSYNC/CLKIN；DRDY 回传</text>
+      <line data-edge="e-fsync-imu" data-signal="FSYNC/CLKIN" data-role="Trigger board → IMU" x1="280" y1="135" x2="620" y2="135" stroke="#0F6B57" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#p2t)"/>
+      <line data-edge="e-drdy" data-signal="DRDY" data-role="IMU → Trigger board 捕获" x1="620" y1="163" x2="280" y2="163" stroke="#A8611A" stroke-width="2" stroke-dasharray="2 4" marker-end="url(#p2a)"/>
+      <text x="380" y="127" font-size="9.5" fill="#0F6B57">FSYNC/CLKIN</text>
+      <text x="380" y="177" font-size="9.5" fill="#A8611A">DRDY</text>
+
+      <rect data-node="lidar" x="620" y="205" width="270" height="62" rx="7" fill="#FBFCFB" stroke="#2B5E8C"/>
+      <text x="636" y="227" font-size="12" font-weight="700">LiDAR（激光雷达）</text>
+      <text x="636" y="245" font-size="10" fill="#5D6E66">PPS/trigger 可选；点时间由设备记录</text>
+      <line data-edge="e-trig-lidar" data-signal="PPS/TRIG（可选）" data-role="Trigger board → LiDAR" x1="280" y1="225" x2="620" y2="225" stroke="#0F6B57" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#p2t)"/>
+      <text x="380" y="217" font-size="9.5" fill="#0F6B57">PPS / TRIG（可选）</text>
+
+      <rect data-node="radar" x="620" y="290" width="270" height="62" rx="7" fill="#FBFCFB" stroke="#A8611A"/>
+      <text x="636" y="312" font-size="12" font-weight="700">Radar（毫米波雷达）</text>
+      <text x="636" y="330" font-size="10" fill="#5D6E66">PPS/trigger 可选；Doppler 由设备记录</text>
+      <line data-edge="e-trig-radar" data-signal="PPS/TRIG（可选）" data-role="Trigger board → Radar" x1="280" y1="310" x2="620" y2="310" stroke="#0F6B57" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#p2t)"/>
+      <text x="380" y="302" font-size="9.5" fill="#0F6B57">PPS / TRIG（可选）</text>
+
+      <text x="620" y="372" font-size="9.5" fill="#5D6E66">回传事件进入同一 event FIFO；具体引脚、电平和是否引出：TBD</text>
+    </svg></div>
+  </div>
+
+  <div class="note">
+    <strong>FS/FE/SoE 不是标准 MIPI 模组引脚。</strong>多数消费级/通用 MIPI 模组只引出 CSI-2、I2C、MCLK、RESET、电源；FS/FE、SoE/STROBE、FSYNC 是否引出取决于 sensor 和模组/FPC。工业相机、机器视觉模组、全局快门模组更常见触发输入和 STROBE 输出，但仍需逐型号确认。若只有 FSIN 输入而没有 SoE 输出，曝光起点只能按 <code>trigger_ts + t_sensor_delay</code> 估算；若 FS/FE 只在 RK3588 CSI/ISP 中断里，则是 ktime，只做诊断。
+  </div>
+
+  <div class="panel">
+    <h3>C · 数据通路</h3>
+    <p class="cap">数据只走高速接口到 RK3588；时间戳流单独走 UART/SPI。不要把触发线当数据线，也不要把 FS/FE 软件时间当硬件时间。</p>
+    <div class="panel-scroll">
+    <svg viewBox="0 0 1200 380" role="img" aria-label="数据通路拓扑：相机 MIPI、IMU SPI、LiDAR/Radar 以太网到 RK3588，NVMe 存储">
+      <defs><marker id="p3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#2B5E8C"/></marker><marker id="p3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#A8611A"/></marker></defs>
+      <rect data-node="camera" x="30" y="30" width="230" height="62" rx="7" fill="#E1EBF4" stroke="#2B5E8C"/>
+      <text x="46" y="52" font-size="12" font-weight="700">Camera ×4–6</text>
+      <text x="46" y="70" font-size="10" fill="#5D6E66">MIPI CSI-2</text>
+      <rect data-node="imu" x="30" y="115" width="230" height="62" rx="7" fill="#FBFCFB" stroke="#A8611A"/>
+      <text x="46" y="137" font-size="12" font-weight="700">IMU</text>
+      <text x="46" y="155" font-size="10" fill="#5D6E66">SPI/I2C + timestamp</text>
+      <rect data-node="lidar" x="30" y="205" width="230" height="62" rx="7" fill="#E1EBF4" stroke="#2B5E8C"/>
+      <text x="46" y="227" font-size="12" font-weight="700">LiDAR（激光雷达）</text>
+      <text x="46" y="245" font-size="10" fill="#5D6E66">Ethernet / PTP</text>
+      <rect data-node="radar" x="30" y="290" width="230" height="62" rx="7" fill="#E1EBF4" stroke="#2B5E8C"/>
+      <text x="46" y="312" font-size="12" font-weight="700">Radar（毫米波雷达）</text>
+      <text x="46" y="330" font-size="10" fill="#5D6E66">Ethernet / PTP</text>
+
+      <rect data-node="gm" x="500" y="115" width="230" height="80" rx="7" fill="#FBFCFB" stroke="#0F6B57"/>
+      <text x="516" y="140" font-size="12" font-weight="700">Trigger board</text>
+      <text x="516" y="160" font-size="10" fill="#5D6E66">timestamp FIFO</text>
+      <text x="516" y="178" font-size="10" fill="#5D6E66">UART/SPI stream</text>
+
+      <rect data-node="rk" x="820" y="60" width="340" height="220" rx="9" fill="#FBFCFB" stroke="#2B5E8C" stroke-width="2"/>
+      <text x="838" y="88" font-size="15" font-weight="700">RK3588</text>
+      <text x="838" y="110" font-size="10.5" fill="#5D6E66">VICAP / CSI / ISP；GMAC PTP</text>
+      <text x="838" y="128" font-size="10.5" fill="#5D6E66">UART/SPI timestamp；NVMe</text>
+      <text x="838" y="146" font-size="10" fill="#A8611A">board/pin TBD</text>
+
+      <path data-edge="e-mipi" data-signal="MIPI CSI-2" data-role="Camera → RK3588 数据" d="M260 60 L500 60 L500 90 L820 90" fill="none" stroke="#2B5E8C" stroke-width="3" marker-end="url(#p3b)"/>
+      <text x="300" y="52" font-size="9.5" fill="#2B5E8C">MIPI CSI-2</text>
+      <path data-edge="e-imu-data" data-signal="SPI/I2C + timestamp" data-role="IMU → Trigger board" d="M260 145 L500 145" fill="none" stroke="#A8611A" stroke-width="2" marker-end="url(#p3a)"/>
+      <path data-edge="e-ts-stream" data-signal="UART/SPI timestamp" data-role="Trigger board → RK3588" d="M730 155 L820 155" fill="none" stroke="#0F6B57" stroke-width="2.2" marker-end="url(#p3b)"/>
+      <text x="742" y="147" font-size="9.5" fill="#0F6B57">UART/SPI</text>
+      <path data-edge="e-lidar-eth" data-signal="Ethernet / PTP" data-role="LiDAR → RK3588" d="M260 235 L820 215" fill="none" stroke="#2B5E8C" stroke-width="2.5" marker-end="url(#p3b)"/>
+      <text x="470" y="232" font-size="9.5" fill="#2B5E8C">Ethernet / PTP</text>
+      <path data-edge="e-radar-eth" data-signal="Ethernet / PTP" data-role="Radar → RK3588" d="M260 320 L820 250" fill="none" stroke="#2B5E8C" stroke-width="2.5" marker-end="url(#p3b)"/>
+      <text x="470" y="315" font-size="9.5" fill="#2B5E8C">Ethernet / PTP</text>
+
+      <rect data-node="nvme" x="860" y="180" width="260" height="60" rx="6" fill="#F4F7F5" stroke="#8A9A92"/>
+      <text x="876" y="202" font-size="11" font-weight="700">NVMe / MCAP / LeRobot</text>
+      <text x="876" y="220" font-size="10" fill="#5D6E66">storage bandwidth / thermal TBD</text>
+    </svg></div>
+  </div>
+
+  <div class="note blue">
+    <strong>跨板关联：MCU 触发、RK3588 数据如何统一。</strong>触发板每发一个 PWM 就递增 <code>trigger_seq</code>，并通过 UART/SPI/Ethernet 把 <code>{trigger_seq, trigger_ts, phc_id}</code> 送到 RK3588；相机数据仍走 MIPI 到 RK3588。RK3588 收到帧后按 <code>trigger_seq</code>（或 sensor 内嵌 frame counter）把帧和 <code>trigger_ts</code> 配对。曝光起点优先用 SoE/STROBE 回触发板硬件锁存；没有 SoE 时用 <code>trigger_ts + t_sensor_delay</code>。FS/FE 的 ktime 只做诊断，不参与配对。两条路径不需要同一根线，时间基和序号负责对齐。
+  </div>
+
+  <div class="panel">
+    <h3>D · 控制与电源</h3>
+    <p class="cap">控制面（I2C/SPI/GPIO）与时间同步面分开：RK3588 负责配置，触发板负责时间戳；电源/电平单独评审。</p>
+    <div class="panel-scroll">
+    <svg viewBox="0 0 1200 280" role="img" aria-label="控制与电源拓扑：RK3588 通过 I2C/SPI/GPIO 控制相机、IMU 和触发板">
+      <defs><marker id="p4g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8A9A92"/></marker><marker id="p4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#A8611A"/></marker></defs>
+      <rect data-node="rk" x="30" y="70" width="230" height="120" rx="8" fill="#FBFCFB" stroke="#2B5E8C" stroke-width="2"/>
+      <text x="48" y="98" font-size="14" font-weight="700">RK3588</text>
+      <text x="48" y="120" font-size="10.5" fill="#5D6E66">I2C / SPI / GPIO control</text>
+      <text x="48" y="140" font-size="10.5" fill="#5D6E66">not the time source</text>
+      <text x="48" y="160" font-size="10" fill="#A8611A">实例/引脚 TBD</text>
+
+      <line data-edge="e-ctrl" data-signal="I2C/SPI/GPIO control" data-role="RK3588 → 控制总线" x1="260" y1="130" x2="330" y2="130" stroke="#8A9A92" stroke-width="2" marker-end="url(#p4g)"/>
+      <line x1="330" y1="45" x2="330" y2="225" stroke="#8A9A92" stroke-width="2"/>
+      <line x1="330" y1="45" x2="600" y2="45" stroke="#8A9A92" stroke-width="2" marker-end="url(#p4g)"/>
+      <line x1="330" y1="130" x2="600" y2="130" stroke="#8A9A92" stroke-width="2" marker-end="url(#p4g)"/>
+      <line x1="330" y1="215" x2="600" y2="215" stroke="#8A9A92" stroke-width="2" marker-end="url(#p4g)"/>
+      <text x="340" y="30" font-size="9.5" fill="#5D6E66">I2C/SPI/GPIO control</text>
+
+      <rect data-node="camera" x="600" y="20" width="260" height="60" rx="7" fill="#FBFCFB" stroke="#0F6B57"/>
+      <text x="616" y="42" font-size="12" font-weight="700">Camera 控制</text>
+      <text x="616" y="60" font-size="10" fill="#5D6E66">I2C；曝光/增益/触发模式</text>
+      <rect data-node="imu" x="600" y="100" width="260" height="60" rx="7" fill="#FBFCFB" stroke="#A8611A"/>
+      <text x="616" y="122" font-size="12" font-weight="700">IMU 控制</text>
+      <text x="616" y="140" font-size="10" fill="#5D6E66">SPI/I2C；ODR/FIFO/FSYNC</text>
+      <rect data-node="gm" x="600" y="185" width="260" height="60" rx="7" fill="#FBFCFB" stroke="#0F6B57"/>
+      <text x="616" y="207" font-size="12" font-weight="700">Trigger board 控制</text>
+      <text x="616" y="225" font-size="10" fill="#5D6E66">UART/SPI；trigger/FIFO 配置</text>
+
+      <rect data-node="power" x="930" y="70" width="230" height="130" rx="8" fill="#F6E8D4" stroke="#A8611A"/>
+      <text x="948" y="98" font-size="13" font-weight="700">Power / Level</text>
+      <text x="948" y="120" font-size="10.5" fill="#5D6E66">12 V → 5/3.3/1.8 V</text>
+      <text x="948" y="140" font-size="10.5" fill="#5D6E66">串阻 / ESD / 地回流</text>
+      <text x="948" y="160" font-size="10" fill="#A8611A">rail/连接器 TBD</text>
+      <text x="948" y="182" font-size="10" fill="#5D6E66">独立电源面；到各模块的 rail 见 BOM/原理图</text>
+    </svg></div>
+  </div>
+
+  <div class="panel">
+    <h3>E · 跨板关联时序：MCU 触发 → RK3588 数据</h3>
+    <p class="cap">触发和帧数据走不同物理路径：MCU 先发 trigger 并送出 timestamp 包，Camera 后经 MIPI 把帧送到 RK3588。RK3588 按 <code>trigger_seq</code>/<code>frame_seq</code> 配对，不用数据到达时间反推。</p>
+    <div class="panel-scroll">
+    <svg viewBox="0 0 1200 460" role="img" aria-label="跨板关联时序：MCU 触发布锁存 trigger_ts，相机曝光/读出，timestamp 包和 MIPI 帧分别到 RK3588，按 seq 配对">
+      <defs>
+        <marker id="p5t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#0F6B57"/></marker>
+        <marker id="p5b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#2B5E8C"/></marker>
+        <marker id="p5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#A8611A"/></marker>
+      </defs>
+      <!-- axis: 0..40 ms, x=160..1120 -->
+      <g font-family="Helvetica Neue, PingFang SC, Arial, sans-serif">
+        <text x="30" y="74" font-size="11" font-weight="700" fill="#17231E">MCU 触发板</text>
+        <text x="30" y="154" font-size="11" font-weight="700" fill="#17231E">Camera</text>
+        <text x="30" y="254" font-size="11" font-weight="700" fill="#17231E">RK3588 数据</text>
+        <text x="30" y="344" font-size="11" font-weight="700" fill="#17231E">Timestamp 包</text>
+        <text x="30" y="414" font-size="11" font-weight="700" fill="#17231E">RK 关联</text>
+
+        <line x1="160" y1="440" x2="1120" y2="440" stroke="#D6E0DB" stroke-width="1.2"/>
+        <g font-family="var(--mono)" font-size="9" fill="#5D6E66">
+          <text x="160" y="456" text-anchor="middle">0</text>
+          <text x="280" y="456" text-anchor="middle">5</text>
+          <text x="400" y="456" text-anchor="middle">10</text>
+          <text x="520" y="456" text-anchor="middle">15</text>
+          <text x="640" y="456" text-anchor="middle">20</text>
+          <text x="760" y="456" text-anchor="middle">25</text>
+          <text x="880" y="456" text-anchor="middle">30</text>
+          <text x="1000" y="456" text-anchor="middle">35</text>
+          <text x="1120" y="456" text-anchor="middle">40 ms</text>
+        </g>
+        <!-- grid -->
+        <g stroke="#E8EFEB" stroke-width="1">
+          <line x1="280" y1="55" x2="280" y2="430"/><line x1="400" y1="55" x2="400" y2="430"/>
+          <line x1="520" y1="55" x2="520" y2="430"/><line x1="640" y1="55" x2="640" y2="430"/>
+          <line x1="760" y1="55" x2="760" y2="430"/><line x1="880" y1="55" x2="880" y2="430"/>
+          <line x1="1000" y1="55" x2="1000" y2="430"/>
+        </g>
+
+        <!-- MCU trigger -->
+        <line x1="160" y1="82" x2="1120" y2="82" stroke="#0F6B57" stroke-width="1.5"/>
+        <polyline points="160,82 160,64 165,64 165,82 280,82" fill="none" stroke="#0F6B57" stroke-width="2.2"/>
+        <text x="172" y="58" font-size="9.5" fill="#0F6B57">PWM ↑  seq=42</text>
+        <text x="172" y="96" font-size="9" fill="#A8611A">latch trigger_ts</text>
+
+        <!-- camera exposure and readout -->
+        <rect x="169.6" y="135" width="120" height="30" rx="4" fill="#DDEEE8" stroke="#0F6B57"/>
+        <text x="178" y="154" font-size="9" fill="#0F6B57">exposure T_exp=5 ms</text>
+        <rect x="289.6" y="145" width="590" height="10" rx="3" fill="#F4F7F5" stroke="#8A9A92"/>
+        <text x="430" y="140" font-size="9" fill="#5D6E66">readout / MIPI frame delivery</text>
+        <line x1="880" y1="135" x2="880" y2="250" stroke="#2B5E8C" stroke-width="2.5" marker-end="url(#p5b)"/>
+        <text x="887" y="200" font-size="9" fill="#2B5E8C">frame_seq=42 arrives</text>
+
+        <!-- timestamp packet path -->
+        <rect x="164.8" y="330" width="115" height="16" rx="4" fill="#F6E8D4" stroke="#A8611A"/>
+        <text x="170" y="342" font-size="9" fill="#A8611A">UART/SPI packet {seq=42, ts}</text>
+        <line x1="164.8" y1="82" x2="164.8" y2="330" stroke="#A8611A" stroke-width="1.8" stroke-dasharray="4 4" marker-end="url(#p5a)"/>
+        <text x="172" y="300" font-size="9" fill="#A8611A">timestamp path</text>
+        <rect x="300" y="326" width="150" height="24" rx="4" fill="#FBFCFB" stroke="#D6E0DB"/>
+        <text x="310" y="342" font-size="9" fill="#5D6E66">RK TS buffer {42: ts}</text>
+        <line x1="450" y1="338" x2="800" y2="338" stroke="#A8611A" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <line x1="800" y1="338" x2="800" y2="395" stroke="#A8611A" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#p5a)"/>
+
+        <!-- RK data and association -->
+        <line x1="160" y1="250" x2="1120" y2="250" stroke="#2B5E8C" stroke-width="1.2" opacity="0.4"/>
+        <circle cx="880" cy="250" r="5" fill="#2B5E8C"/>
+        <text x="887" y="242" font-size="9" fill="#2B5E8C">MIPI data arrives (示意延迟)</text>
+        <rect x="785" y="390" width="330" height="40" rx="6" fill="#E1EBF4" stroke="#2B5E8C" stroke-width="1.5"/>
+        <text x="798" y="408" font-size="9.5" font-weight="700" fill="#2B5E8C">match frame_seq=42 ↔ trigger_ts</text>
+        <text x="798" y="422" font-size="9" fill="#5D6E66">record t_cam, phc_id, sync_status</text>
+        <line x1="880" y1="250" x2="880" y2="390" stroke="#2B5E8C" stroke-width="1.8" stroke-dasharray="4 4" marker-end="url(#p5b)"/>
+
+        <text x="160" y="48" font-size="9.5" fill="#5D6E66">时间轴为示意；timestamp 包可能先到，帧数据后到；配对靠 seq，不靠到达时间。</text>
+        <text x="160" y="478" font-size="9" fill="#A8611A">若 frame_seq 43 到达而没有 42：标记 frame_drop，不把 43 硬配 42。</text>
+      </g>
+    </svg></div>
+  </div>
+
+  <div class="legend">
+    <span class="lg"><span class="sw"></span>数据 / 高速接口</span>
+    <span class="lg"><span class="sw dash"></span>触发 / 同步</span>
+    <span class="lg"><span class="sw dot"></span>中断 / 诊断</span>
+    <span class="lg"><span class="sw grey"></span>控制 / 电源</span>
+    <span class="lg"><span class="tbd">TBD</span>待原理图 / 数据手册 / TRM 确认</span>
+  </div>
+
+  <h2>接口矩阵</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>模块</th><th>接口</th><th>方向</th><th>关键信号</th><th>时间/同步角色</th><th>TBD</th></tr></thead>
+      <tbody>
+        <tr><td>GNSS</td><td>PPS + UART</td><td>输出 → 触发板</td><td>PPS 1 Hz、NMEA/UTC</td><td>绝对时间参考；驯服本地计数器</td><td>型号、电平、连接器</td></tr>
+        <tr><td>TCXO/OCXO</td><td>时钟 + DAC/EFC</td><td>输出 → 触发板</td><td>参考时钟、EFC 控制</td><td>短期稳定度、holdover</td><td>频率、稳定度、DAC 位数</td></tr>
+        <tr><td>触发/时间戳板</td><td>GPIO / timer / capture / UART / SPI / Ethernet</td><td>双向</td><td>PPS、PWM、SoE、DRDY、FS/FE、trigger_ts</td><td>PTP GM + 硬件锁存 / 事件 FIFO</td><td>MCU 或 FPGA、外设实例、引脚</td></tr>
+        <tr><td>Camera</td><td>MIPI CSI-2 / I2C / GPIO</td><td>数据 → RK3588；控制 ← RK3588</td><td>CSI lane、MCLK、EFSYNC/FSIN、SoE</td><td>曝光/读出；SoE 回触发板锁存</td><td>型号、lane、连接器、同步引脚</td></tr>
+        <tr><td>IMU</td><td>SPI/I2C + DRDY/FSYNC</td><td>双向</td><td>ODR、FIFO、DRDY、FSYNC/CLKIN</td><td>样本时刻重建；相位对齐</td><td>型号、接口、FSYNC 是否引出</td></tr>
+        <tr><td>LiDAR</td><td>Ethernet / PPS / trigger</td><td>双向</td><td>PTP/gPTP、PPS、trigger、点时间</td><td>scan/点时间；PTP 或锁存</td><td>机械/固态、型号、接口</td></tr>
+        <tr><td>Radar</td><td>Ethernet / PPS / trigger</td><td>双向</td><td>PTP/gPTP、PPS、trigger、Doppler</td><td>scan/帧时间；Doppler</td><td>机械/固态、型号、接口</td></tr>
+        <tr><td>RK3588</td><td>CSI / GMAC / UART / SPI / NVMe</td><td>主机</td><td>CSI、PTP/PHC、trigger_ts、存储</td><td>接收、记录、诊断</td><td>板卡、引脚、PHC、存储</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>相机模组选型：FSIN / STROBE / FS-FE</h2>
+  <p>下表是<strong>器件能力 + 已知模组引脚</strong>的核对表，不保证每个 SKU 都引出。FSIN 是触发输入；STROBE 是曝光期间输出，可作为曝光指示，但不一定等价于精确 SoE；FS/FE 是独立的帧开始/结束输出，很多 sensor 只给 FSYNC/XVS/XHS，不给完整 FS+FE 对。</p>
+  <p><span class="tbd">✓</span> 有公开资料/模块引脚；<span class="tbd">△</span> 部分型号或需确认；<span class="tbd">—</span> 未见/通常无；<span class="tbd">TBD</span> 公开资料不足。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>器件 / 模组</th><th>快门 / 分辨率</th><th>FSIN / trigger 输入</th><th>SoE / STROBE 输出</th><th>FS/FE 输出</th><th>常见模组 / 备注</th></tr></thead>
+      <tbody>
+        <tr><td><strong>SC233HGS</strong></td><td>全局 / 2.3 MP</td><td><span class="tbd">✓</span> EFSYNC、FSYNC 输入（pin 13/27）</td><td><span class="tbd">△</span> LED STROBE（pin 7，曝光期间高）</td><td><span class="tbd">△</span> FSYNC 可输出 DVP frame sync；独立 FS+FE 对未见</td><td>Jinghang JHEM203、NeoVision NeoM203；裸 MIPI 模组是否引出要查 FPC/连接器</td></tr>
+        <tr><td><strong>AR0234</strong></td><td>全局 / 2.3 MP</td><td><span class="tbd">✓</span> TRIG 输入，1.8 V</td><td><span class="tbd">✓</span> FLASH/STROBE 输出（常 open-drain）</td><td><span class="tbd">—</span> FSYNC 仅输入；无独立 FS/FE 输出</td><td>PHYTEC phyCAM-M、Stemmer、Kurokesu、Arducam；模组是否引出 TRIG/STROBE 差异大</td></tr>
+        <tr><td><strong>ISX031</strong></td><td>卷帘 / 3 MP 级</td><td><span class="tbd">✓</span> FSIN 输入（经 SerDes GPIO）</td><td><span class="tbd">TBD</span> 公开资料未给 STROBE/SoE</td><td><span class="tbd">TBD</span> 公开资料未给独立 FS/FE</td><td>Sensing JV3S/SG3S GMSL2（MAX9295 MFP7 / 953 GPIO0）、oToBrite oToCAM269（pin 6 FSYNC）、Leopard LI-ISX031</td></tr>
+        <tr><td><strong>AR0820</strong></td><td>卷帘 / 8.3 MP</td><td><span class="tbd">✓</span> FSYNC slave trigger</td><td><span class="tbd">TBD</span> 公开资料未给 STROBE/SoE</td><td><span class="tbd">TBD</span> 公开资料未给独立 FS/FE</td><td>Sensing SG8S/JV8S GMSL2、Leopard LI-AR0820；FSYNC 只对齐曝光/输出，不设定帧率</td></tr>
+        <tr><td><strong>OV9281</strong></td><td>全局 / 1 MP</td><td><span class="tbd">✓</span> FSIN 输入</td><td><span class="tbd">✓</span> STROBE 输出（Arducam 3.3 V 高有效；InnoMaker 光耦隔离）</td><td><span class="tbd">—</span> 无独立 FS/FE 输出</td><td>Arducam OV9281 UVC、InnoMaker U20CAM-9281M、Leopard LI-OV9281-MIPI；适合 bench/低分辨率</td></tr>
+        <tr><td><strong>IMX296</strong></td><td>全局 / 1.6 MP</td><td><span class="tbd">✓</span> XTR/XTRIG 输入</td><td><span class="tbd">△</span> 部分模组引出 FLASH/STROBE</td><td><span class="tbd">△</span> Leopard 模组引出 XVS/XHS；不是完整 FS+FE 对</td><td>Raspberry Pi GS Camera、InnoMaker CAM-IMX296、Leopard LI-IMX296-MIPI-M12（CAM_TRIG/FLASH_EN/CAM_XHS/CAM_XVS）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note blue"><strong>选型结论：</strong>需要硬触发 + 曝光指示时，优先 SC233HGS / AR0234 这类全局快门且能引出 EFSYNC/TRIG + STROBE 的模组；ISX031/AR0820 主要确认 FSIN 和 SerDes 触发链，SoE/FS-FE 需 FAE/模组原理图确认；OV9281/IMX296 适合 bench 或低分辨率验证，不能直接当成 4–6 目主传感器。</div>
+
+  <h2>控制参数归属</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>参数</th><th>谁配置</th><th>谁使用</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><code>T_pps</code> / UTC</td><td>GNSS</td><td>Trigger board GM</td><td>绝对秒参考；不是相机触发</td></tr>
+        <tr><td><code>T_pwm</code> / <code>φ</code> / duty</td><td>Trigger board</td><td>Camera / LiDAR / Radar</td><td>周期、相位和触发脉宽；改变后锁存值随之改变</td></tr>
+        <tr><td><code>T_exp</code> / gain / trigger mode</td><td>RK3588 I2C 或触发板</td><td>Camera</td><td>逐帧曝光参数；需记录到数据契约</td></tr>
+        <tr><td><code>ODR</code> / FIFO / FSYNC</td><td>MCU/FPGA 或 RK3588</td><td>IMU</td><td>样本时刻和相位；不是 DRDY 读取时刻</td></tr>
+        <tr><td>PTP domain / GM id</td><td>Trigger board GM</td><td>RK3588 / LiDAR / Radar</td><td>唯一 GM；slave 只跟随，不再建第二个时间源</td></tr>
+        <tr><td>PHC id / offset</td><td>RK3588 PTP</td><td>主机记录</td><td>PHC 是 slave，不是绝对时间源</td></tr>
+        <tr><td>scan/frame 配置</td><td>设备配置</td><td>LiDAR / Radar</td><td>PTP/PPS/trigger 方式；具体型号 TBD</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>关键寄存器 / 软件触点</h2>
+  <p>这里只列寄存器组或字段，不写未核实的地址。具体偏移、位域和实例号以 TRM、MCU/FPGA 手册和 sensor 数据手册为准。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>模块</th><th>寄存器组 / 字段</th><th>配置者</th><th>用途</th><th>地址 / 位域</th></tr></thead>
+      <tbody>
+        <tr><td>MCU 定时器</td><td><code>TIMx_ARR</code>, <code>TIMx_CCR</code>, <code>TIMx_CNT</code>, capture <code>CCR</code>, <code>SR</code>, <code>DIER</code></td><td>触发板固件</td><td>PWM 周期/相位、PPS 输入捕获、事件中断</td><td><span class="tbd">TBD</span></td></tr>
+        <tr><td>MCU GPIO</td><td><code>MODER</code>, <code>AFR</code>, <code>IDR</code>, <code>BSRR</code></td><td>触发板固件</td><td>PPS/SoE/DRDY/FS/FE 输入输出、电平</td><td><span class="tbd">TBD</span></td></tr>
+        <tr><td>FPGA</td><td><code>CNT_LO/HI</code>, <code>LATCH</code>, <code>EDGE</code>, <code>FIFO_STATUS</code>, <code>IRQ</code></td><td>FPGA 逻辑</td><td>64-bit 计数器、边沿锁存、事件 FIFO</td><td><span class="tbd">TBD</span></td></tr>
+        <tr><td>Camera sensor</td><td>exposure、gain、trigger mode、EFSYNC/FSIN、SoE</td><td>RK3588 I2C / 触发板</td><td>曝光、触发、同步模式</td><td><span class="tbd">TBD</span></td></tr>
+        <tr><td>IMU</td><td>ODR、FIFO、FSYNC/CLKIN、DRDY/INT</td><td>MCU/FPGA 或 RK3588</td><td>采样率、相位、样本时间</td><td><span class="tbd">TBD</span></td></tr>
+        <tr><td>RK3588 VICAP/RKCIF</td><td>CSI2、frame start/end、FS/FE 中断</td><td>内核驱动</td><td>帧接收、软件诊断时间戳</td><td><span class="tbd">TBD</span></td></tr>
+        <tr><td>RK3588 ISP</td><td>ISP frame done、VB2 timestamp</td><td>内核驱动</td><td>帧完成、buffer 诊断</td><td><span class="tbd">TBD</span></td></tr>
+        <tr><td>RK3588 GMAC</td><td>PTP TSCR/PHC、硬件时间戳</td><td><code>ptp4l</code>/驱动</td><td>PTP 时间基、PHC</td><td><span class="tbd">TBD</span></td></tr>
+        <tr><td>LiDAR/Radar</td><td>PTP/gPTP、PPS、trigger、scan/frame 配置</td><td>设备配置</td><td>设备时间戳/触发/Doppler</td><td><span class="tbd">TBD</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>TBD 关闭清单</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>待确认项</th><th>需要什么</th><th>依据</th><th>关闭方式</th></tr></thead>
+      <tbody>
+        <tr><td>RK3588 板卡 / 引脚</td><td>MIPI CSI、I2C、UART、SPI、GPIO、GMAC 实例</td><td>原理图、TRM、pinmux</td><td>填连接器/引脚/实例号</td></tr>
+        <tr><td>触发板 MCU/FPGA</td><td>型号、定时器/捕获/FIFO/PHY</td><td>MCU/FPGA 手册、原理图</td><td>确定外设和寄存器映射</td></tr>
+        <tr><td>Camera 模组</td><td>MIPI lane、MCLK、EFSYNC/FSIN、SoE、I2C 地址</td><td>模组原理图、sensor datasheet</td><td>确定连接器和同步引脚</td></tr>
+        <tr><td>IMU</td><td>型号、SPI/I2C、DRDY、FSYNC/CLKIN</td><td>datasheet、模组原理图</td><td>确定接口和 ODR/FIFO 配置</td></tr>
+        <tr><td>LiDAR / Radar</td><td>机械/固态、Ethernet/PTP、PPS/trigger</td><td>型号手册、接口规范</td><td>确定 PTP/PPS/trigger 方案</td></tr>
+        <tr><td>电源 / 电平</td><td>rail、电流、1.8/3.3 V 转换、串阻/ESD</td><td>原理图、SI/PI 评审</td><td>填 rail、连接器、保护器件</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note blue">
+    <strong>画图约定：</strong>实线表示数据/高速接口，虚线表示触发/同步，点线表示中断/诊断；TBD 不是省略，而是必须在原理图/TRM/数据手册确认后关闭的项。
+  </div>
+  <div class="note">
+    <strong>设计注意：</strong>PPS/trigger 走点对点或受控 fanout，串联端接、等长、远离 MIPI 差分；MIPI 按阻抗/等长/屏蔽要求布线；1.8/3.3 V 电平转换和地回流在原理图阶段确认；PTP 走带磁隔离的以太网接口。
+  </div>
+
+  <h2>参考来源</h2>
+  <ul class="sources">
+    <li><a href="https://www.szovs.com/Data/szovs2/upload/file/20250325/SC233HGS_%e6%95%b0%e6%8d%ae%e6%89%8b%e5%86%8c_V0.2.pdf" target="_blank" rel="noreferrer">SmartSens SC233HGS 数据手册</a></li>
+    <li><a href="https://rocelec.widen.net/content/9lkubadamq/original/AR0234CS-DB.pdf" target="_blank" rel="noreferrer">onsemi AR0234CS 数据手册</a></li>
+    <li><a href="https://github.com/Kurokesu/ar0234-rpi-driver" target="_blank" rel="noreferrer">Kurokesu AR0234 trigger / strobe / FSYNC 说明</a></li>
+    <li><a href="https://docs.luxonis.com/hardware/platform/deploy/data-sync/hardware-sync.md" target="_blank" rel="noreferrer">Luxonis 硬件 FSYNC 同步说明</a></li>
+    <li><a href="https://nnz-ipc.ru/files/documentation/sensing/jv3s-isx031c-gmsl2-hxxx_en.pdf" target="_blank" rel="noreferrer">Sensing JV3S-ISX031C-GMSL2 模组资料</a></li>
+    <li><a href="https://github.com/intel/Intel-MIPI-CSI-Camera-Reference-Driver" target="_blank" rel="noreferrer">Intel GMSL FSIN / SerDes GPIO 参考驱动</a></li>
+    <li><a href="https://developer.d-robotics.cc/rdk_s_doc/Advanced_development/multimedia_development/S100/camerasync" target="_blank" rel="noreferrer">D-Robotics AR0820 FSYNC / trigger 配置</a></li>
+    <li><a href="https://docs.arducam.com/UVC-Camera/Appilcation-Note/External-Trigger-Mode/OV9281-Global-Shutter/" target="_blank" rel="noreferrer">Arducam OV9281 外部触发与 STROBE</a></li>
+    <li><a href="https://github.com/INNO-MAKER/U20CAM-9281M" target="_blank" rel="noreferrer">InnoMaker U20CAM-9281M</a></li>
+    <li><a href="https://www.raspberrypi.com/documentation/accessories/global-shutter-camera.html" target="_blank" rel="noreferrer">Raspberry Pi Global Shutter Camera / IMX296</a></li>
+    <li><a href="https://leopardimaging.com/wp-content/uploads/2024/05/LI-IMX296-MIPI-M12_V1.0.pdf" target="_blank" rel="noreferrer">Leopard LI-IMX296-MIPI-M12</a></li>
+  </ul>
+  <div class="hw-inspector" id="hw-inspector"><b>交互：</b>点击任一模块或信号线：高亮对应元素，并显示接口、同步角色和 TBD。<button class="hw-reset" id="hw-reset" type="button">清除</button></div>
+  <script>
+  (() => {
+    const info = {
+      gnss: ["GNSS", "绝对时间参考；输出 PPS 1 Hz + UTC/NMEA", "PPS/UART；型号、电平、连接器 TBD"],
+      gm: ["Trigger / Timestamp Board", "PTP Grandmaster；PWM/EFSYNC/FSYNC 触发与 SoE/DRDY/FS-FE 锁存", "MCU/FPGA、外设实例、引脚、寄存器映射 TBD"],
+      rk: ["RK3588", "主机：CSI 接收、GMAC PTP slave、UART/SPI 时间戳、NVMe 记录", "板卡、PHC、UART/SPI、存储接口 TBD"],
+      camera: ["Camera ×4–6", "MIPI CSI-2 数据；I2C 控制；EFSYNC/FSIN 触发；SoE/STROBE 回传（若引出）", "型号、lane、连接器、同步引脚 TBD"],
+      imu: ["IMU", "SPI/I2C；DRDY 回传；FSYNC/CLKIN 可选；样本时刻重建", "型号、ODR/FIFO、FSYNC 是否引出 TBD"],
+      lidar: ["LiDAR（激光雷达）", "Ethernet/PTP 数据；PPS/trigger 可选；逐点/scan 时间", "机械/固态、型号、接口 TBD"],
+      radar: ["Radar（毫米波雷达）", "Ethernet/PTP 数据；PPS/trigger 可选；Doppler", "机械/固态、型号、接口 TBD"],
+      power: ["Power / Level", "12 V → 5/3.3/1.8 V；串阻/ESD/地回流", "rail、连接器、保护器件 TBD"],
+      nvme: ["NVMe / Storage", "MCAP / LeRobot 记录；带宽/热设计", "容量、接口、持续写带宽 TBD"]
+    };
+    const box = document.getElementById("hw-inspector");
+    function resetSelection() {
+      document.querySelectorAll("[data-node].selected, [data-edge].selected").forEach(n => n.classList.remove("selected"));
+    }
+    function clear() {
+      resetSelection();
+      box.innerHTML = '<b>交互：</b>点击任一模块或信号线：高亮对应元素，并显示接口、同步角色和 TBD。<button class="hw-reset" id="hw-reset" type="button">清除</button>';
+      document.getElementById("hw-reset").addEventListener("click", clear);
+    }
+    document.addEventListener("click", (evt) => {
+      const edge = evt.target.closest("[data-edge]");
+      if (edge) {
+        resetSelection();
+        edge.classList.add("selected");
+        box.innerHTML = `<b>${edge.dataset.signal}</b> · ${edge.dataset.role}<br><span>点击模块查看所属模块；TBD 见接口矩阵。</span> <button class="hw-reset" id="hw-reset" type="button">清除</button>`;
+        document.getElementById("hw-reset").addEventListener("click", clear);
+        return;
+      }
+      const node = evt.target.closest("[data-node]");
+      if (!node) return;
+      const id = node.dataset.node;
+      resetSelection();
+      document.querySelectorAll("[data-node]").forEach(n => n.classList.toggle("selected", n.dataset.node === id));
+      const [title, role, tbd] = info[id] || [id, "", ""];
+      box.innerHTML = `<b>${title}</b> · ${role}<br><span>TBD：${tbd}</span> <button class="hw-reset" id="hw-reset" type="button">清除</button>`;
+      document.getElementById("hw-reset").addEventListener("click", clear);
+    });
+    document.getElementById("hw-reset").addEventListener("click", clear);
+  })();
+  </script>
+</body>
+</html>
