@@ -623,6 +623,48 @@
     .scene-panel { overflow-x: auto; }
     .scene-svg { min-width: 360px; }
   }
+  .demo-flow-section{margin:16px 0 20px;padding:14px 14px 12px;border:1px solid var(--line);border-radius:12px;background:#FBFCFB}
+  .demo-flow-section > h3{margin:0 0 6px}
+  .flow-seeks{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+  .flow-seek{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:5px 9px;font:inherit;font-size:10.5px;cursor:pointer}
+  .flow-seek.active{background:var(--teal);border-color:var(--teal);color:#fff}
+  .flow-seek:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .demo-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 6px}
+  .demo-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 12px;font:inherit;font-size:12px;cursor:pointer}
+  .demo-btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+  .demo-btn:hover{filter:brightness(.98)}
+  .demo-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .demo-status{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--muted)}
+  .demo-caption{margin:8px 0 0;padding:10px 12px;border-left:3px solid var(--blue);background:#EEF4F9;color:#2F4F68;font-size:11.5px;line-height:1.65;border-radius:0 8px 8px 0;min-height:44px}
+  .demo-caption code{color:var(--ink)}
+  .demo-svg .demo-stage rect{transition:fill .25s,stroke .25s,stroke-width .25s}
+  .demo-svg .demo-stage.active rect{stroke:var(--teal);stroke-width:3;filter:drop-shadow(0 0 5px rgba(15,107,87,.45))}
+  .demo-svg .demo-stage.done rect{fill:var(--teal-soft)}
+  .demo-svg .demo-link{stroke:#B9C8C1;stroke-dasharray:7 5;transition:stroke .25s}
+  .demo-svg .demo-link.active{stroke:var(--blue);animation:demo-flow .8s linear infinite}
+  @keyframes demo-flow{to{stroke-dashoffset:-24}}
+  #simple-pulse{opacity:0;transition:opacity .2s}
+  .demo-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .demo-tab{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 11px;font:inherit;font-size:11.5px;cursor:pointer}
+  .demo-tab.active{background:var(--teal);border-color:var(--teal);color:#fff}
+  .demo-tab:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .demo-view{display:none}
+  .demo-view.active{display:block}
+  .demo-layout{display:block}
+  .demo-main{min-width:0}
+  .flow-svg{min-width:1000px}
+  .demo-readout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 14px;margin-top:10px;background:#FBFCFB;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:11px;line-height:1.5}
+  .demo-clock{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--grid);padding-bottom:6px;margin-bottom:6px;color:var(--muted)}
+  .demo-clock b{font-family:var(--mono);font-size:15px;color:var(--teal)}
+  .demo-kv{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dotted var(--grid)}
+  .demo-kv span{color:var(--muted);flex:none}
+  .demo-kv b{font-family:var(--mono);font-size:10px;text-align:right;color:var(--ink);overflow-wrap:anywhere}
+  .note-mini{grid-column:1/-1;margin-top:8px;color:var(--muted);font-size:10.5px;line-height:1.55}
+  .demo-hidden{opacity:0!important;pointer-events:none}
+  .flow-playhead{stroke:var(--red);stroke-width:1.4;stroke-dasharray:4 4}
+  @media(prefers-reduced-motion:reduce){.demo-svg .demo-link.active{animation:none}#simple-pulse{display:none}.flow-playhead{stroke-dasharray:none}}
+  @media(max-width:1000px){.demo-readout{grid-template-columns:1fr 1fr}}
+
 </style>
 </head>
 <body>
@@ -812,6 +854,258 @@
     <div class="sec-head"><span class="sec-num">F</span><h2>从时间同步到数据融合</h2></div>
     <p>时间同步只保证时间戳可比；融合还要做参考时刻选择、IMU 插值/预积分、运动补偿、空间投影和数据关联。下面的例子用 Camera 30 fps、Radar 20 Hz、IMU 240 Hz，LiDAR 作为可选模块。</p>
     <div class="fusion-note"><strong>术语约定：</strong>LiDAR = 激光雷达（905/1550 nm 光）；Radar = 毫米波雷达（24/60/77/79 GHz 无线电）。两者物理介质和点云语义不同，本页不把 LiDAR 统称为 Radar。</div>
+    <div class="demo-flow-section" id="sync-flow-demo">
+      <h3>动态演示：时间流 / 信号流 / 数据流</h3>
+      <p>横轴是时间，不是物理距离。播放后按 0–35 ms 推进：先建立 PPS/PHC 时间基，再触发曝光、回传 timestamp/帧数据，最后按 seq 对齐并在 <code>t_cam</code> 融合。数值为示例。</p>
+      <div class="demo-bar">
+        <button class="demo-btn primary" id="flow-play" type="button">▶ 播放详细演示</button>
+        <button class="demo-btn" id="flow-reset" type="button">复位</button>
+        <span class="demo-status" id="flow-status" aria-live="polite">默认静态 · 0–35 ms 全链路</span>
+      </div>
+      <div class="flow-seeks" role="group" aria-label="手动跳转时间点">
+        <button class="flow-seek" data-at="0" type="button">0 时间基</button>
+        <button class="flow-seek" data-at="2" type="button">2.0 触发</button>
+        <button class="flow-seek" data-at="4.9" type="button">4.9 t_cam</button>
+        <button class="flow-seek" data-at="7.4" type="button">7.4 FS</button>
+        <button class="flow-seek" data-at="29.4" type="button">29.4 FE</button>
+        <button class="flow-seek" data-at="30" type="button">30.0 帧到</button>
+        <button class="flow-seek" data-at="31" type="button">31.0 融合</button>
+        <button class="flow-seek" data-at="35" type="button">35 ms 全链路</button>
+      </div>
+      <div class="demo-layout">
+        <div class="demo-main">
+          <div class="panel-scroll">
+<svg id="flow-demo" class="flow-svg" viewBox="0 0 1200 780" role="img" aria-label="时间流、信号流和数据流的动态演示：PPS/PHC、PWM 触发与曝光、SoE/DRDY、timestamp 包、MIPI 帧、IMU 样本、LiDAR/Radar 数据，RK3588 按 seq 对齐后在 t_cam 融合">
+        <defs>
+          <marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#2B5E8C"/></marker>
+          <marker id="ft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#0F6B57"/></marker>
+          <marker id="fm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#A8611A"/></marker>
+        </defs>
+        <text x="200" y="34" font-size="10" font-family="var(--mono)" fill="#5D6E66">时间轴：0–35 ms（单帧示例，全局快门；窗口内 1 个 PPS 沿，下一沿 1000 ms）</text>
+        <line x1="200" y1="60" x2="1160" y2="60" stroke="#D6E0DB" stroke-width="1.2"/>
+        <line x1="200.0" y1="54" x2="200.0" y2="66" stroke="#D6E0DB"/>
+        <text x="200.0" y="78" text-anchor="middle" font-size="9" font-family="var(--mono)" fill="#5D6E66">0</text>
+        <line x1="200.0" y1="60" x2="200.0" y2="748" stroke="#E8EFEB" stroke-width="1"/>
+        <line x1="337.1" y1="54" x2="337.1" y2="66" stroke="#D6E0DB"/>
+        <text x="337.1" y="78" text-anchor="middle" font-size="9" font-family="var(--mono)" fill="#5D6E66">5</text>
+        <line x1="337.1" y1="60" x2="337.1" y2="748" stroke="#E8EFEB" stroke-width="1"/>
+        <line x1="474.3" y1="54" x2="474.3" y2="66" stroke="#D6E0DB"/>
+        <text x="474.3" y="78" text-anchor="middle" font-size="9" font-family="var(--mono)" fill="#5D6E66">10</text>
+        <line x1="474.3" y1="60" x2="474.3" y2="748" stroke="#E8EFEB" stroke-width="1"/>
+        <line x1="611.4" y1="54" x2="611.4" y2="66" stroke="#D6E0DB"/>
+        <text x="611.4" y="78" text-anchor="middle" font-size="9" font-family="var(--mono)" fill="#5D6E66">15</text>
+        <line x1="611.4" y1="60" x2="611.4" y2="748" stroke="#E8EFEB" stroke-width="1"/>
+        <line x1="748.6" y1="54" x2="748.6" y2="66" stroke="#D6E0DB"/>
+        <text x="748.6" y="78" text-anchor="middle" font-size="9" font-family="var(--mono)" fill="#5D6E66">20</text>
+        <line x1="748.6" y1="60" x2="748.6" y2="748" stroke="#E8EFEB" stroke-width="1"/>
+        <line x1="885.7" y1="54" x2="885.7" y2="66" stroke="#D6E0DB"/>
+        <text x="885.7" y="78" text-anchor="middle" font-size="9" font-family="var(--mono)" fill="#5D6E66">25</text>
+        <line x1="885.7" y1="60" x2="885.7" y2="748" stroke="#E8EFEB" stroke-width="1"/>
+        <line x1="1022.9" y1="54" x2="1022.9" y2="66" stroke="#D6E0DB"/>
+        <text x="1022.9" y="78" text-anchor="middle" font-size="9" font-family="var(--mono)" fill="#5D6E66">30</text>
+        <line x1="1022.9" y1="60" x2="1022.9" y2="748" stroke="#E8EFEB" stroke-width="1"/>
+        <line x1="1160.0" y1="54" x2="1160.0" y2="66" stroke="#D6E0DB"/>
+        <text x="1160.0" y="78" text-anchor="middle" font-size="9" font-family="var(--mono)" fill="#5D6E66">35 ms</text>
+        <line x1="1160.0" y1="60" x2="1160.0" y2="748" stroke="#E8EFEB" stroke-width="1"/>
+        <rect x="14" y="84" width="1172" height="120" rx="10" fill="#FBFCFB" stroke="#E8EFEB"/>
+        <rect x="14" y="212" width="1172" height="220" rx="10" fill="#FBFCFB" stroke="#E8EFEB"/>
+        <rect x="14" y="440" width="1172" height="320" rx="10" fill="#FBFCFB" stroke="#E8EFEB"/>
+        <text x="24" y="102" font-size="13" font-weight="700" fill="#0F6B57">时间流</text>
+        <text x="24" y="126" font-size="10.5" font-weight="700">GNSS PPS</text>
+        <text x="24" y="158" font-size="10.5" font-weight="700">GM PHC</text>
+        <text x="24" y="190" font-size="10.5" font-weight="700">RK PHC</text>
+        <text x="24" y="230" font-size="13" font-weight="700" fill="#A8611A">信号流</text>
+        <text x="24" y="252" font-size="10.5" font-weight="700">PWM / TRIG</text>
+        <text x="24" y="302" font-size="10.5" font-weight="700">Camera</text>
+        <text x="24" y="352" font-size="10.5" font-weight="700">SoE / STROBE</text>
+        <text x="24" y="402" font-size="10.5" font-weight="700">IMU 240 Hz</text>
+        <text x="24" y="458" font-size="13" font-weight="700" fill="#2B5E8C">数据流</text>
+        <text x="24" y="494" font-size="10.5" font-weight="700">Timestamp</text>
+        <text x="24" y="542" font-size="10.5" font-weight="700">MIPI frame</text>
+        <text x="24" y="590" font-size="10.5" font-weight="700">IMU samples</text>
+        <text x="24" y="638" font-size="10.5" font-weight="700">LiDAR</text>
+        <text x="24" y="668" font-size="10.5" font-weight="700">Radar</text>
+        <text x="24" y="706" font-size="10.5" font-weight="700">RK align</text>
+        <line x1="200" y1="122" x2="1160" y2="122" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="154" x2="1160" y2="154" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="186" x2="1160" y2="186" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="252" x2="1160" y2="252" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="302" x2="1160" y2="302" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="352" x2="1160" y2="352" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="402" x2="1160" y2="402" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="494" x2="1160" y2="494" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="542" x2="1160" y2="542" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="590" x2="1160" y2="590" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="638" x2="1160" y2="638" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="668" x2="1160" y2="668" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="706" x2="1160" y2="706" stroke="#D6E0DB" stroke-width="1"/>
+        <g data-reveal="0">
+          <polyline points="200,122 200,110 203,110 203,122 1160,122" fill="none" stroke="#0F6B57" stroke-width="2.4"/>
+          <text x="208" y="112" font-size="9" fill="#0F6B57">PPS ↑ @0</text>
+          <text x="1156" y="112" text-anchor="end" font-size="9" fill="#5D6E66">next PPS @1000 ms</text>
+        </g>
+        <g data-reveal="0">
+          <text x="208" y="148" font-size="9" fill="#0F6B57">PPS latch / PHC counter</text>
+        </g>
+        <g data-reveal="0.3">
+          <rect x="208.2" y="148" width="6" height="10" rx="1" fill="#2B5E8C"/>
+          <rect x="221.9" y="148" width="6" height="10" rx="1" fill="#2B5E8C"/>
+          <text x="231.9" y="157" font-size="9" fill="#2B5E8C">PTP/gPTP Sync/Follow_Up（示意）</text>
+          <text x="1156" y="148" text-anchor="end" font-size="9" fill="#5D6E66">GM / PTP master</text>
+        </g>
+        <g data-reveal="0.8">
+          <line x1="221.9" y1="176" x2="221.9" y2="196" stroke="#2B5E8C" stroke-width="2"/>
+          <text x="231.9" y="184" font-size="9" fill="#2B5E8C">PHC slave 更新（示意）</text>
+          <text x="1156" y="184" text-anchor="end" font-size="9" fill="#5D6E66">t_local / PTP slave</text>
+        </g>
+        <g data-reveal="2.0">
+          <polyline points="200,252 254.9,252 254.9,240 260.3,240 260.3,252 1160,252" fill="none" stroke="#A8611A" stroke-width="2.4"/>
+          <line x1="254.9" y1="230" x2="254.9" y2="272" stroke="#A8611A" stroke-width="1" stroke-dasharray="3 3"/>
+          <text x="262.9" y="232" font-size="9" fill="#A8611A">PWM/TRIG · seq=42</text>
+          <text x="262.9" y="268" font-size="9" fill="#A8611A">trigger_ts = 2.000 ms</text>
+        </g>
+        <g data-reveal="2.4">
+          <rect x="265.8" y="292" width="137.1" height="20" rx="4" fill="#DDEEE8" stroke="#0F6B57"/>
+          <text x="273.8" y="306" font-size="9" fill="#0F6B57">T_exp = 5.0 ms</text>
+          <text x="273.8" y="326" font-size="8.5" fill="#5D6E66">sensor delay 0.4 ms</text>
+        </g>
+        <g data-reveal="4.9">
+          <line x1="334.4" y1="282" x2="334.4" y2="318" stroke="#0F6B57" stroke-width="2"/>
+          <text x="340.4" y="282" font-size="9" fill="#0F6B57">t_cam = 4.900</text>
+        </g>
+        <g data-reveal="7.4">
+          <rect x="403.0" y="297" width="603.4" height="10" rx="3" fill="#E1EBF4" stroke="#2B5E8C"/>
+          <text x="411.0" y="294" font-size="9" fill="#2B5E8C">readout / MIPI 22.0 ms</text>
+          <line x1="403.0" y1="282" x2="403.0" y2="318" stroke="#2B5E8C" stroke-width="1.6"/>
+          <text x="408.0" y="326" font-size="8.5" fill="#2B5E8C">FS 7.4（可选锁存）</text>
+        </g>
+        <g data-reveal="29.4">
+          <line x1="1006.4" y1="282" x2="1006.4" y2="318" stroke="#2B5E8C" stroke-width="1.6"/>
+          <text x="1011.4" y="326" font-size="8.5" fill="#2B5E8C">FE 29.4（可选锁存）</text>
+        </g>
+        <g data-reveal="2.4">
+          <polyline points="200,352 265.8,352 265.8,340 403.0,340 403.0,352 1160,352" fill="none" stroke="#A8611A" stroke-width="2.2"/>
+          <text x="411.0" y="340" font-size="9" fill="#A8611A">SoE/STROBE（若引出）</text>
+          <text x="411.0" y="366" font-size="8.5" fill="#5D6E66">回触发板硬件锁存；不是 MIPI 标准引脚</text>
+        </g>
+        <g data-reveal="0.5">
+          <text x="208" y="390" font-size="9" fill="#A8611A">FSYNC/DRDY · ODR=240 Hz（样本间隔 4.167 ms）</text>
+          <line data-reveal="0.500" x1="213.7" y1="394" x2="213.7" y2="410" stroke="#A8611A" stroke-width="1.6"/>
+          <circle data-reveal="0.500" cx="213.7" cy="402" r="2.6" fill="#A8611A"/>
+          <line data-reveal="4.667" x1="328.0" y1="394" x2="328.0" y2="410" stroke="#A8611A" stroke-width="1.6"/>
+          <circle data-reveal="4.667" cx="328.0" cy="402" r="2.6" fill="#A8611A"/>
+          <line data-reveal="8.833" x1="442.3" y1="394" x2="442.3" y2="410" stroke="#A8611A" stroke-width="1.6"/>
+          <circle data-reveal="8.833" cx="442.3" cy="402" r="2.6" fill="#A8611A"/>
+          <line data-reveal="13.000" x1="556.6" y1="394" x2="556.6" y2="410" stroke="#A8611A" stroke-width="1.6"/>
+          <circle data-reveal="13.000" cx="556.6" cy="402" r="2.6" fill="#A8611A"/>
+          <line data-reveal="17.167" x1="670.9" y1="394" x2="670.9" y2="410" stroke="#A8611A" stroke-width="1.6"/>
+          <circle data-reveal="17.167" cx="670.9" cy="402" r="2.6" fill="#A8611A"/>
+          <line data-reveal="21.333" x1="785.1" y1="394" x2="785.1" y2="410" stroke="#A8611A" stroke-width="1.6"/>
+          <circle data-reveal="21.333" cx="785.1" cy="402" r="2.6" fill="#A8611A"/>
+          <line data-reveal="25.500" x1="899.4" y1="394" x2="899.4" y2="410" stroke="#A8611A" stroke-width="1.6"/>
+          <circle data-reveal="25.500" cx="899.4" cy="402" r="2.6" fill="#A8611A"/>
+          <line data-reveal="29.667" x1="1013.7" y1="394" x2="1013.7" y2="410" stroke="#A8611A" stroke-width="1.6"/>
+          <circle data-reveal="29.667" cx="1013.7" cy="402" r="2.6" fill="#A8611A"/>
+          <line data-reveal="33.833" x1="1128.0" y1="394" x2="1128.0" y2="410" stroke="#A8611A" stroke-width="1.6"/>
+          <circle data-reveal="33.833" cx="1128.0" cy="402" r="2.6" fill="#A8611A"/>
+        </g>
+        <g data-reveal="4.667">
+          <rect x="328.0" y="412" width="114.3" height="7" rx="2" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+          <text x="328.0" y="430" font-size="8.5" fill="#A8611A">IMU 插值：4.667 / 8.833 → t_cam 4.900</text>
+        </g>
+        <line x1="200" y1="494" x2="282.3" y2="494" stroke="#A8611A" stroke-width="1.6" marker-end="url(#fm)"/>
+        <g class="flow-packet" data-move data-start="2.1" data-end="3.0" data-x0="257.6" data-x1="282.3" data-y="494" transform="translate(282.3 494)">
+          <circle r="5" fill="#A8611A" stroke="#fff" stroke-width="1"/>
+        </g>
+        <g data-reveal="2.1">
+          <text x="270" y="486" text-anchor="end" font-size="8.5" fill="#A8611A">ts packet</text>
+        </g>
+        <g data-reveal="3.0">
+          <rect x="282.3" y="480" width="238" height="28" rx="5" fill="#F6E8D4" stroke="#A8611A"/>
+          <text x="290.3" y="498" font-size="9" fill="#A8611A">RK TS buffer {42: trigger_ts=2.000}</text>
+        </g>
+        <g data-reveal="7.4">
+          <rect x="403.0" y="532" width="603.4" height="16" rx="3" fill="#E1EBF4" stroke="#2B5E8C"/>
+          <text x="411.0" y="544" font-size="9" fill="#2B5E8C">frame_seq=42 · MIPI CSI-2</text>
+          <text x="411.0" y="566" font-size="8.5" fill="#5D6E66">readout 22.0 ms; ktime 仅诊断</text>
+        </g>
+        <line x1="1006.4" y1="542" x2="1022.9" y2="542" stroke="#2B5E8C" stroke-width="2" marker-end="url(#fa)"/>
+        <g class="flow-packet" data-move data-start="29.4" data-end="30.0" data-x0="1006.4" data-x1="1022.9" data-y="542" transform="translate(1022.9 542)">
+          <circle r="5" fill="#2B5E8C" stroke="#fff" stroke-width="1"/>
+        </g>
+        <g data-reveal="30.0">
+          <rect x="1022.9" y="528" width="137" height="28" rx="5" fill="#E1EBF4" stroke="#2B5E8C"/>
+          <text x="1029.9" y="546" font-size="8.5" fill="#2B5E8C">VICAP frame 42 @30.0</text>
+        </g>
+        <g data-reveal="0.5">
+          <text x="208" y="580" font-size="9" fill="#A8611A">SPI/FIFO 样本流；按 t_cam 插值，不用读取时刻代替采样时刻</text>
+          <circle data-reveal="0.500" cx="213.7" cy="590" r="3" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+          <circle data-reveal="4.667" cx="328.0" cy="590" r="3" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+          <circle data-reveal="8.833" cx="442.3" cy="590" r="3" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+          <circle data-reveal="13.000" cx="556.6" cy="590" r="3" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+          <circle data-reveal="17.167" cx="670.9" cy="590" r="3" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+          <circle data-reveal="21.333" cx="785.1" cy="590" r="3" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+          <circle data-reveal="25.500" cx="899.4" cy="590" r="3" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+          <circle data-reveal="29.667" cx="1013.7" cy="590" r="3" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+          <circle data-reveal="33.833" cx="1128.0" cy="590" r="3" fill="#F6E8D4" stroke="#A8611A" stroke-width="1"/>
+        <g data-reveal="30.0">
+          <rect x="1022.9" y="602" width="137" height="18" rx="4" fill="#F6E8D4" stroke="#A8611A"/>
+          <text x="1029.9" y="615" font-size="8.5" fill="#A8611A">IMU FIFO · 9 samples</text>
+        </g>
+        <line x1="200" y1="638" x2="748.6" y2="638" stroke="#2B5E8C" stroke-width="1.4" marker-end="url(#fa)"/>
+        <g class="flow-packet" data-move data-start="0.2" data-end="20.0" data-x0="205.5" data-x1="748.6" data-y="638" transform="translate(748.6 638)">
+          <circle r="5" fill="#2B5E8C" stroke="#fff" stroke-width="1"/>
+          
+        </g>
+        <g data-reveal="20.0">
+          <rect x="748.6" y="624" width="150" height="28" rx="5" fill="#E1EBF4" stroke="#2B5E8C"/>
+          <text x="755.6" y="642" font-size="8.5" fill="#2B5E8C">LiDAR frame · t_l=0.000 → 20.0</text>
+        </g>
+        <line x1="200" y1="668" x2="885.7" y2="668" stroke="#2B5E8C" stroke-width="1.4" marker-end="url(#fa)"/>
+        <g class="flow-packet" data-move data-start="0.2" data-end="25.0" data-x0="205.5" data-x1="885.7" data-y="668" transform="translate(885.7 668)">
+          <circle r="5" fill="#2B5E8C" stroke="#fff" stroke-width="1"/>
+          
+        </g>
+        <g data-reveal="25.0">
+          <rect x="885.7" y="654" width="150" height="28" rx="5" fill="#E1EBF4" stroke="#2B5E8C"/>
+          <text x="892.7" y="672" font-size="8.5" fill="#2B5E8C">Radar frame · t_r=0.000 → 25.0</text>
+        </g>
+        <g data-reveal="30.0">
+          <line x1="1022.9" y1="706" x2="980" y2="706" stroke="#2B5E8C" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <rect x="980" y="682" width="180" height="22" rx="5" fill="#E1EBF4" stroke="#2B5E8C" stroke-width="1.5"/>
+          <text x="988" y="697" font-size="8.5" font-weight="700" fill="#2B5E8C">match seq=42 ↔ trigger_ts</text>
+        </g>
+        <g data-reveal="31.0">
+          <rect x="980" y="710" width="180" height="26" rx="5" fill="#DDEEE8" stroke="#0F6B57" stroke-width="1.5"/>
+          <text x="988" y="723" font-size="8.5" font-weight="700" fill="#0F6B57">fusion @ t_cam=4.900</text>
+          <text x="988" y="733" font-size="8" fill="#5D6E66">T_cw · T_wr · p_r</text>
+        </g>
+        <g data-reveal="31.0">
+          <text x="200" y="752" font-size="8.5" fill="#5D6E66">输出字段：t_cam=4.900 ms · trigger_ts=2.000 ms · frame_seq=42 · phc_id · t_l/t_r · T_cw/T_wr · sync_status=locked</text>
+        </g>
+        <g id="flow-playhead" class="demo-hidden">
+          <line x1="0" y1="70" x2="0" y2="748" class="flow-playhead"/>
+          <rect x="-28" y="40" width="56" height="16" rx="3" fill="#A23B2F"/>
+          <text x="0" y="51" text-anchor="middle" font-size="8.5" fill="#fff" font-family="var(--mono)" id="flow-time-label">0.0 ms</text>
+        </g>
+      </svg>
+          </div>
+        </div>
+        <aside class="demo-readout" aria-label="实时状态">
+          <div class="demo-clock"><span>t</span><b id="flow-t">0–35 ms</b></div>
+          <div class="demo-kv"><span>trigger_ts</span><b id="flow-trigger">2.000 ms</b></div>
+          <div class="demo-kv"><span>t_cam</span><b id="flow-tcam">4.900 ms</b></div>
+          <div class="demo-kv"><span>frame_seq</span><b id="flow-seq">42</b></div>
+          <div class="demo-kv"><span>sync</span><b id="flow-sync">locked</b></div>
+          <div class="demo-kv"><span>IMU</span><b id="flow-imu">4.667 / 8.833</b></div>
+          <div class="demo-kv"><span>LiDAR/Radar</span><b id="flow-ext">20.0 / 25.0</b></div>
+          <div class="note-mini">全局快门示例：t_cam 取曝光中点；LiDAR/Radar 数据到 t_cam 需运动补偿。FS/FE 是帧边界，不是曝光起止；FS/FE、SoE 为可选硬件锁存，时间数值仅作示例。</div>
+        </aside>
+      </div>
+      <div class="demo-caption" id="flow-caption" aria-live="polite">静态：横轴是时间，不是物理距离。时间流（PPS/PHC/PTP）、信号流（PWM/曝光/SoE/DRDY）和数据流（timestamp/MIPI/IMU/LiDAR/Radar）全部展开。点击播放后按 0–35 ms 推进。</div>
+    
+    </div>
+
 
     <div class="plain-talk">
       <h3>时间对齐与融合原则</h3>
@@ -997,7 +1291,7 @@
         <!-- x(t) = 40 + (t - 95) * 940 / 75 -->
         <rect x="102.7" y="72" width="417.3" height="14" rx="3" fill="#DDEEE8" stroke="#0F6B57"/>
         <text x="112" y="83" fill="#0F6B57" font-size="9">camera frame [100, 133.3]</text>
-        <rect x="132.8" y="94" width="62.7" height="28" rx="4" fill="#DDEEE8" stroke="#0F6B57"/>
+        <rect x="132.8" y="94" width="62.7" height="32" rx="4" fill="#DDEEE8" stroke="#0F6B57"/>
         <text x="137" y="111" fill="#0F6B57" font-size="9">exposure</text>
         <text x="137" y="123" fill="#0F6B57" font-size="8.5">102.4–107.4</text>
         <line x1="164.1" y1="56" x2="164.1" y2="250" stroke="#2B5E8C" stroke-width="1.2" stroke-dasharray="4 4"/>
@@ -1005,7 +1299,7 @@
 
         <rect x="519.99" y="72" width="418.7" height="14" rx="3" fill="#DDEEE8" stroke="#0F6B57"/>
         <text x="529" y="83" fill="#0F6B57" font-size="9">camera frame #4 [133.3, 166.7]</text>
-        <rect x="550.4" y="94" width="62.7" height="28" rx="4" fill="#DDEEE8" stroke="#0F6B57"/>
+        <rect x="550.4" y="94" width="62.7" height="32" rx="4" fill="#DDEEE8" stroke="#0F6B57"/>
         <text x="555" y="111" fill="#0F6B57" font-size="9">exposure</text>
         <text x="555" y="123" fill="#0F6B57" font-size="8.5">135.7–140.7</text>
         <line x1="581.7" y1="56" x2="581.7" y2="250" stroke="#2B5E8C" stroke-width="1.2" stroke-dasharray="4 4"/>
@@ -2279,5 +2573,166 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
   applyHash();
 })();
 </script>
+  <script>
+  (() => {
+    const svg = document.getElementById("flow-demo");
+    if (!svg) return;
+    const playBtn = document.getElementById("flow-play");
+    const resetBtn = document.getElementById("flow-reset");
+    const status = document.getElementById("flow-status");
+    const caption = document.getElementById("flow-caption");
+    const playhead = document.getElementById("flow-playhead");
+    const timeLabel = document.getElementById("flow-time-label");
+    const tEl = document.getElementById("flow-t");
+    const triggerEl = document.getElementById("flow-trigger");
+    const tcamEl = document.getElementById("flow-tcam");
+    const seqEl = document.getElementById("flow-seq");
+    const syncEl = document.getElementById("flow-sync");
+    const imuEl = document.getElementById("flow-imu");
+    const extEl = document.getElementById("flow-ext");
+    const seeks = [...document.querySelectorAll(".flow-seek")];
+    const reveals = [...svg.querySelectorAll("[data-reveal]")];
+    const moves = [...svg.querySelectorAll("[data-move]")];
+    const TOTAL = 35;
+    const DURATION = 7000;
+    const names = ["时间基", "触发/曝光", "读出/回传", "seq 配对", "融合"];
+    const captions = [
+      "<b>① 时间基：</b>GNSS PPS 1 Hz 驯服 GM 的 PHC/计数器；PTP 把 PHC 同步到 RK3588/LiDAR/Radar。PPS 不触发相机。",
+      "<b>② 触发/曝光：</b>GM 在 2.000 ms 发 PWM（seq=42）并锁存 <code>trigger_ts</code>；0.4 ms 后相机开始曝光，<code>t_cam=4.900 ms</code>，SoE/STROBE 回传（若引出）。",
+      "<b>③ 读出/回传：</b>FS=7.4 ms、FE=29.4 ms；MIPI 帧 30.0 ms 到 RK3588；timestamp 包提前到达 RK TS buffer。FS/FE 的 ktime 只做诊断。",
+      "<b>④ 对齐：</b>RK3588 用 <code>frame_seq=42 ↔ trigger_seq=42</code> 配对；LiDAR <code>t_l=0.000</code>、Radar <code>t_r=0.000</code> 的帧到达后，按 seq/时间戳关联。",
+      "<b>⑤ 融合：</b>以 <code>t_cam=4.900</code> 为参考：IMU 在 4.667/8.833 ms 间插值，LiDAR/Radar 做运动补偿，<code>p_cam(t_cam) = T_cw(t_cam) · T_wr(t_r) · p_r(t_r)</code>。"
+    ];
+    const staticText = "静态：横轴是时间，不是物理距离。时间流（PPS/PHC/PTP）、信号流（PWM/曝光/SoE/DRDY）和数据流（timestamp/MIPI/IMU/LiDAR/Radar）全部展开。点击播放后按 0–35 ms 推进。";
+    let t = TOTAL, playing = false, last = null, raf = 0, stage = -1;
+
+    function xOf(ms) { return 200 + (ms / TOTAL) * 960; }
+    function setStatus(text) { status.textContent = text; }
+    function setHidden(el, hide) { el.classList.toggle("demo-hidden", hide); }
+    function stageFor(ms) {
+      if (ms < 2) return 0;
+      if (ms < 7.4) return 1;
+      if (ms < 30) return 2;
+      if (ms < 31) return 3;
+      return 4;
+    }
+    function updateStage(ms, showAll) {
+      const n = stageFor(ms);
+      if (n !== stage) {
+        stage = n;
+        caption.innerHTML = showAll ? staticText : captions[n];
+      }
+      if (!showAll && playing) setStatus(`演示中 · ${n + 1}/5 ${names[n]}`);
+    }
+    function updateReadout(ms, showAll) {
+      const T = showAll ? TOTAL : ms;
+      tEl.textContent = showAll ? "0–35 ms" : `${T.toFixed(1)} ms`;
+      triggerEl.textContent = T >= 2 ? "2.000 ms" : "—";
+      tcamEl.textContent = T >= 4.9 ? "4.900 ms" : "—";
+      seqEl.textContent = T >= 30 ? "42 ↔ 42" : T >= 2 ? "42 locked" : "—";
+      syncEl.textContent = T >= 30 ? "matched" : T >= 0.8 ? "PHC locked" : "waiting";
+      imuEl.textContent = T >= 8.833 ? "4.667 / 8.833" : T >= 4.667 ? "sample @4.667" : T >= 0.5 ? "sampling" : "—";
+      extEl.textContent = T >= 25 ? "L 20.0 / R 25.0" : T >= 20 ? "L 20.0" : "—";
+    }
+    function apply(ms, showAll) {
+      reveals.forEach(el => setHidden(el, !showAll && ms < parseFloat(el.dataset.reveal)));
+      moves.forEach(el => {
+        const a = parseFloat(el.dataset.start), b = parseFloat(el.dataset.end);
+        const x0 = parseFloat(el.dataset.x0), x1 = parseFloat(el.dataset.x1), y = parseFloat(el.dataset.y);
+        if (showAll || ms >= b) {
+          setHidden(el, false);
+          el.setAttribute("transform", `translate(${x1.toFixed(1)} ${y})`);
+        } else if (ms < a) {
+          setHidden(el, true);
+        } else {
+          const p = (ms - a) / (b - a);
+          setHidden(el, false);
+          el.setAttribute("transform", `translate(${(x0 + (x1 - x0) * p).toFixed(1)} ${y})`);
+        }
+      });
+      playhead.classList.toggle("demo-hidden", showAll);
+      playhead.setAttribute("transform", `translate(${xOf(TOTAL).toFixed(1)} 0)`);
+      if (!showAll) {
+        playhead.setAttribute("transform", `translate(${xOf(ms).toFixed(1)} 0)`);
+        timeLabel.textContent = `${ms.toFixed(1)} ms`;
+      }
+      updateStage(ms, showAll);
+      updateReadout(ms, showAll);
+    }
+    function markSeek(ms) {
+      seeks.forEach(btn => {
+        const on = ms !== null && Math.abs(Number(btn.dataset.at) - ms) < 1e-6;
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-pressed", String(on));
+      });
+    }
+    function seekTo(btn) {
+      playing = false;
+      cancelAnimationFrame(raf);
+      t = Number(btn.dataset.at);
+      apply(t, false);
+      playBtn.textContent = "▶ 播放详细演示";
+      setStatus(`手动 · t=${t.toFixed(1)} ms`);
+      markSeek(t);
+    }
+
+    function frame(ts) {
+      if (!playing) return;
+      if (last === null) last = ts;
+      const dt = ts - last;
+      last = ts;
+      t = Math.min(TOTAL, t + (dt / DURATION) * TOTAL);
+      apply(t, false);
+      if (t >= TOTAL) { finish(); return; }
+      raf = requestAnimationFrame(frame);
+    }
+    function finish() {
+      playing = false;
+      cancelAnimationFrame(raf);
+      t = TOTAL;
+      apply(TOTAL, true);
+      caption.innerHTML = captions[4];
+      playBtn.textContent = "重新播放";
+      setStatus("完成 · 5/5 融合");
+    }
+    function pause() {
+      if (!playing) return;
+      playing = false;
+      cancelAnimationFrame(raf);
+      playBtn.textContent = "继续";
+      setStatus(`已暂停 · ${stage + 1}/5 ${names[stage]}`);
+    }
+    function reset() {
+      playing = false;
+      cancelAnimationFrame(raf);
+      t = TOTAL; last = null; stage = -1;
+      apply(TOTAL, true);
+      caption.innerHTML = staticText;
+      playBtn.textContent = "▶ 播放详细演示";
+      setStatus("默认静态 · 0–35 ms 全链路");
+      markSeek(null);
+    }
+    playBtn.addEventListener("click", () => {
+      if (playing) { pause(); return; }
+      if (t >= TOTAL) t = 0;
+      apply(t, false);
+      playing = true;
+      last = null;
+      playBtn.textContent = "暂停";
+      markSeek(null);
+      setStatus(`演示中 · ${stageFor(t) + 1}/5 ${names[stageFor(t)]}`);
+      raf = requestAnimationFrame(frame);
+    });
+    resetBtn.addEventListener("click", reset);
+    seeks.forEach(btn => btn.addEventListener("click", () => seekTo(btn)));
+    document.addEventListener("demo:switch", (evt) => {
+      if (evt.detail.view !== "detail" && playing) pause();
+    });
+    apply(TOTAL, true);
+    caption.innerHTML = staticText;
+    setStatus("默认静态 · 0–35 ms 全链路");
+    markSeek(null);
+  })();
+  </script>
 </body>
 </html>

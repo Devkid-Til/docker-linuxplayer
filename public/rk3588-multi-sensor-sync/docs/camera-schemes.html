@@ -607,7 +607,7 @@
   "timebase": "PHC0",
   "trigger_ts_ns": 1234567890123,
   "trigger_seq": 42,
-  "phc_id": "eth0",
+  "phc_id": "gm0",
   "ptp_offset_ns": 120,
   "t_sensor_delay_ns": 350000,
   "exposure_start_ns": 1234568240123,
@@ -646,7 +646,7 @@
             <tr><td><code>timebase</code></td><td>时间戳时基</td><td><code>PHC0</code> / <code>GPS</code> / <code>RTC</code>；多机必须一致。</td></tr>
             <tr><td><code>trigger_ts_ns</code></td><td>PWM 沿硬件锁存时间</td><td>源时间戳；不是 VB2。</td></tr>
             <tr><td><code>trigger_seq</code></td><td>触发序号</td><td>与帧序号配对。</td></tr>
-            <tr><td><code>phc_id</code> / <code>ptp_offset_ns</code></td><td>PHC 与 PTP 偏差</td><td>多机同步必填。</td></tr>
+            <tr><td><code>phc_id</code> / <code>ptp_offset_ns</code></td><td>产生 trigger_ts 的 PHC/计数器实例 ID（如 gm0），不是网卡名/PTP domain</td><td>多机同步必填；记录映射到 /dev/ptpN 或 MCU 计数器。</td></tr>
             <tr><td><code>t_sensor_delay_ns</code></td><td>trigger 到曝光起点</td><td>按 sensor 数据手册/实测。</td></tr>
             <tr><td><code>exposure_start_ns</code> / <code>exposure_end_ns</code></td><td>曝光起止</td><td>SoE 硬件捕获优先。</td></tr>
             <tr><td><code>fs_ts_hw_ns</code> / <code>fe_ts_hw_ns</code></td><td>FS/FE 引脚硬件锁存</td><td>可选；引脚接到 MCU/FPGA 的 PHC/RTC 计数器才填，否则 null。</td></tr>
