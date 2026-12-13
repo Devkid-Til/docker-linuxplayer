@@ -11,7 +11,9 @@
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$DIR")"
-SERVER="admin@118.31.67.240"
+if [ -f "$ROOT/.env" ]; then set -a; . "$ROOT/.env"; set +a; fi
+: "${BLOG_HOST:?BLOG_HOST 未设置（见 .env.example）}"
+SERVER="$BLOG_HOST"
 DEST="~/kernel-blog"
 
 PUSH_COMPOSE=0

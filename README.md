@@ -5,7 +5,7 @@ Linux 内核日报 + 公众号内容沉淀站。**本地为主本，服务器为
 ## 架构
 
 ```
-本地（主本）                          服务器（副本 118.31.67.240）
+本地（主本）                          服务器（副本，见 .env 的 BLOG_HOST）
 kernel-blog/ 仓库                      git clone → kernel-blog/
  ├─ src/content/posts/*.md             ├─ npm run build（或 deploy.sh rsync）
  │    内容 = frontmatter blocks 结构化   ├─ site/ 构建产物

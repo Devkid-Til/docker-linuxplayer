@@ -7,7 +7,10 @@
 # 用法：bash scripts/backup-analytics.sh [--quiet]
 set -uo pipefail
 
-HOST="${BLOG_HOST:-admin@118.31.67.240}"
+_ENV_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -f "$_ENV_ROOT/.env" ]; then set -a; . "$_ENV_ROOT/.env"; set +a; fi
+: "${BLOG_HOST:?BLOG_HOST 未设置（见 .env.example）}"
+HOST="$BLOG_HOST"
 DEST="${ANALYTICS_BACKUP_DIR:-$HOME/.local/share/kernel-blog/analytics}"
 KEEP="${ANALYTICS_BACKUP_KEEP:-30}"
 QUIET=0

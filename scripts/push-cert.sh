@@ -7,7 +7,10 @@
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-kernelplayer.cn}"
-SERVER="admin@118.31.67.240"
+_ENV_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -f "$_ENV_ROOT/.env" ]; then set -a; . "$_ENV_ROOT/.env"; set +a; fi
+: "${BLOG_HOST:?BLOG_HOST 未设置（见 .env.example）}"
+SERVER="$BLOG_HOST"
 BLOG="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SSL_DIR="$BLOG/docker/ssl"
 REMOTE_SSL="/home/admin/kernel-blog/docker/ssl"   # 绝对路径（~ 在远端不展开）

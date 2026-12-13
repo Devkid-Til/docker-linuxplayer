@@ -82,7 +82,7 @@ npm run dev          # http://localhost:4321
 git add -A && git commit -m "content: add <English summary>"
 ```
 
-`post-commit` hook 会自动 `build → rsync 到 admin@118.31.67.240 → 健康检查 → 哈希校验`。**提交即上线。**
+`post-commit` hook 会自动 `build → rsync 到部署目标（见 scripts/deploy.sh）→ 健康检查 → 哈希校验`。**提交即上线。**
 
 ### 8. 推远端
 

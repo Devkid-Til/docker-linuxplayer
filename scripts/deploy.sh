@@ -5,7 +5,9 @@
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$DIR")"
-SERVER="admin@118.31.67.240"
+if [ -f "$ROOT/.env" ]; then set -a; . "$ROOT/.env"; set +a; fi
+: "${BLOG_HOST:?BLOG_HOST 未设置（见 .env.example）}"
+SERVER="$BLOG_HOST"
 DEST="/home/admin/kernel-blog/site"   # 绝对路径（ssh 校验里 ~ 在引号内不展开，用绝对路径）
 MSG="${1:-update}"
 

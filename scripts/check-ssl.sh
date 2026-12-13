@@ -8,7 +8,10 @@
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-kernelplayer.cn}"
-SERVER="admin@118.31.67.240"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -f "$ROOT/.env" ]; then set -a; . "$ROOT/.env"; set +a; fi
+: "${BLOG_HOST:?BLOG_HOST 未设置（见 .env.example）}"
+SERVER="$BLOG_HOST"
 REMOTE_CERT="/home/admin/kernel-blog/docker/ssl/$DOMAIN.pem"
 ALERT_CHAT="${ALERT_CHAT:-oc_b3bf629607272393dfb5e9bb32f63d63}"   # 群「网站运营」
 THRESHOLD="${THRESHOLD:-14}"        # 剩余天数低于此值告警

@@ -4,7 +4,7 @@
 用法:
   Ali_Key=xxx Ali_Secret=yyy python3 aliyun-dns.py list  <domain>
   Ali_Key=xxx Ali_Secret=yyy python3 aliyun-dns.py add   <domain> <RR> <type> <value>
-    # 例: add kernelplayer.cn @ A 118.31.67.240
+    # 例: add kernelplayer.cn @ A <服务器IP>
 """
 import os, sys, hmac, hashlib, base64, json, urllib.parse, urllib.request
 from datetime import datetime

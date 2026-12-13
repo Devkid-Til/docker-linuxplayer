@@ -1,10 +1,10 @@
 #!/bin/bash
 # setup-domain.sh — 备案通过后：域名绑定 + HTTPS 一键上线
-# 域名: kernelplayer.cn（阿里云 .cn，服务器 118.31.67.240）
+# 域名: kernelplayer.cn（阿里云 .cn，服务器 <服务器IP>）
 #
 # ⚠️ 执行前置（缺一不可）：
 #   ① ICP 备案已通过（未通过时域名解析会被阿里云拦截）
-#   ② DNS A 记录已解析：@ 和 www → 118.31.67.240（TTL 600，等几分钟生效）
+#   ② DNS A 记录已解析：@ 和 www → <服务器IP>（TTL 600，等几分钟生效）
 #   ③ 阿里云安全组已放行 80 + 443
 #
 # 用法: bash scripts/setup-domain.sh        （域名默认 kernelplayer.cn）
@@ -12,8 +12,11 @@
 set -euo pipefail
 
 DOMAIN="${1:-kernelplayer.cn}"
-SERVER="admin@118.31.67.240"
 BLOG="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -f "$BLOG/.env" ]; then set -a; . "$BLOG/.env"; set +a; fi
+: "${BLOG_HOST:?BLOG_HOST 未设置（见 .env.example）}"
+SERVER="$BLOG_HOST"
+SERVER_IP="${SERVER#*@}"
 
 echo "═══ 域名绑定 + HTTPS ═══"
 echo "域名: $DOMAIN → $SERVER"
@@ -22,7 +25,7 @@ echo "域名: $DOMAIN → $SERVER"
 echo "[0] 检查 DNS 解析..."
 IP="$(dig +short "$DOMAIN" | head -1)"
 [ -n "$IP" ] && echo "   DNS: $DOMAIN → $IP"
-[ "$IP" = "118.31.67.240" ] && echo "   ✓ 已指向服务器" || { echo "   ✗ 域名未解析到 118.31.67.240（先配 DNS，未备案会被拦）"; exit 1; }
+[ "$IP" = "$SERVER_IP" ] && echo "   ✓ 已指向服务器" || { echo "   ✗ 域名未解析到 $SERVER_IP（先配 DNS，未备案会被拦）"; exit 1; }
 
 # 1. nginx server_name 绑定域名
 echo "[1] nginx server_name → $DOMAIN ..."

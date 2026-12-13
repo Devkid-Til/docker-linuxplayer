@@ -77,7 +77,7 @@ Strengths 部分扎实（构建全绿、schema 守门、降级路径、递归防
   - **修复方向**：rsync 前断言 `site/index.html` 非空且 `site/posts` 非空，不满足即 abort；或 rsync 加 `--backup --backup-dir` 留回滚快照。
 
 - **[I5] 健康检查是摆设：只看根路径、失败也继续、退出码恒 0** — `deploy.sh:20-24`
-  - **表现**：`curl -sf -o /dev/null http://118.31.67.240` 只测首页 200；失败打印"⚠️ 已 rsync，继续"并照常 exit 0。无法发现 nginx 挂/rsync 半途残留/内容损坏。
+  - **表现**：`curl -sf -o /dev/null http://<服务器IP>` 只测首页 200；失败打印"⚠️ 已 rsync，继续"并照常 exit 0。无法发现 nginx 挂/rsync 半途残留/内容损坏。
   - **修复方向**：curl 最新文章具体路径，失败 `exit 1` 让 hook/终端显式报错。
 
 - **[I6] rsync 与 curl 均无网络超时——服务器不可达时每次 commit 挂起数分钟** — `deploy.sh:17,20`
@@ -118,7 +118,7 @@ Strengths 部分扎实（构建全绿、schema 守门、降级路径、递归防
 - **M15** `deploy.sh:28` 手动模式 `git add -A` 全量暂存 + commit 又触发 post-commit → 一次手动部署 build 两次；未忽略新文件被静默带上。
 - **M16** `monthly-recap.mjs:130` "亮点 N 条"用 `sectionsTotal − moreCount` 推算，more 条目在 section 外会高估。
 - **M17** `docker-compose.yml:14-20` cloudflared 随机临时 URL 冗余（blog 已 80 端口公网可达），仅远程调试有意义。
-- **M18** `astro.config.mjs` `site: 'http://118.31.67.240'` → feed/sitemap/OG 全 http，上 HTTPS/「阅读原文」时全错。
+- **M18** `astro.config.mjs` `site: 'http://<服务器IP>'` → feed/sitemap/OG 全 http，上 HTTPS/「阅读原文」时全错。
 - **M19** `upload-oss.mjs:34` 无网络重试、无显式 Content-Type（依赖 ali-oss 猜测）。
 
 ## Recommendations

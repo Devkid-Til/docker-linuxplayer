@@ -12,7 +12,10 @@
 #   bash scripts/visit-report.sh --send   # 打印并通过 cc-connect 发到当前群
 set -uo pipefail
 
-HOST="${BLOG_HOST:-admin@118.31.67.240}"
+_ENV_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -f "$_ENV_ROOT/.env" ]; then set -a; . "$_ENV_ROOT/.env"; set +a; fi
+: "${BLOG_HOST:?BLOG_HOST 未设置（见 .env.example）}"
+HOST="$BLOG_HOST"
 SEND=0
 [ "${1:-}" = "--send" ] && SEND=1
 
