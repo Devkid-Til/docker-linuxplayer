@@ -28,11 +28,30 @@ cd "$ROOT"
 # ── 1. 语法校验 ────────────────────────────────────────────────
 # 先本地起临时容器校验，别把坏配置推上线（nginx -t 只需挂载 conf + ssl）
 echo "[1/4] 校验 nginx 配置语法 ..."
-docker run --rm \
+# 证书只存在于服务器，本地 docker/ssl 可能是空的；nginx -t 会因找不到 pem 而失败，
+# 那是缺文件不是配置错。缺证书时用临时自签证书顶上，只为让语法检查跑通。
+SSL_CHECK_DIR="$ROOT/docker/ssl"
+TMP_SSL=""
+if [ ! -f "$SSL_CHECK_DIR/kernelplayer.cn.pem" ] || [ ! -f "$SSL_CHECK_DIR/kernelplayer.cn.key" ]; then
+  TMP_SSL=$(mktemp -d)
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=config-check.invalid" \
+    -keyout "$TMP_SSL/kernelplayer.cn.key" -out "$TMP_SSL/kernelplayer.cn.pem" >/dev/null 2>&1
+  SSL_CHECK_DIR="$TMP_SSL"
+  echo "  （本地无证书，使用临时自签证书校验语法）"
+fi
+
+CHECK_OUT=$(docker run --rm \
   -v "$ROOT/docker/nginx-default.conf:/etc/nginx/conf.d/default.conf:ro" \
-  -v "$ROOT/docker/ssl:/etc/nginx/ssl:ro" \
-  nginx:1.27-alpine nginx -t 2>&1 | grep -E "syntax is ok|test is successful" || {
-    echo "  ⛔ nginx 配置语法错误，中止推送"; exit 1; }
+  -v "$SSL_CHECK_DIR:/etc/nginx/ssl:ro" \
+  nginx:1.27-alpine nginx -t 2>&1)
+CHECK_RC=$?
+[ -n "$TMP_SSL" ] && rm -rf "$TMP_SSL"
+
+if [ "$CHECK_RC" -ne 0 ] || ! printf '%s' "$CHECK_OUT" | grep -q "test is successful"; then
+  echo "  ⛔ nginx 配置语法错误，中止推送"
+  printf '%s\n' "$CHECK_OUT" | grep -E "emerg|error|warn" | tail -5
+  exit 1
+fi
 echo "  ✓ 语法通过"
 
 # ── 2. 推送 nginx 配置（--inplace 保住 inode）────────────────────
@@ -63,7 +82,7 @@ echo "[4/4] 核对指纹并验活 ..."
 LOCAL_H="$(md5sum "$ROOT/docker/nginx-default.conf" | cut -d' ' -f1)"
 CONTAINER_H="$(ssh "$SERVER" "docker exec kernel-blog md5sum /etc/nginx/conf.d/default.conf" | cut -d' ' -f1)"
 if [ "$LOCAL_H" = "$CONTAINER_H" ]; then
-  echo "  ✓ 容器内配置 = 本地（$LOCAL_H）"
+  echo "  ✓ 容器内配置 = 本地（${LOCAL_H}）"
 else
   echo "  ⛔ 指纹不一致：本地 $LOCAL_H / 容器 $CONTAINER_H"
   echo "     多半是 inode 陷阱——试 docker compose up -d --force-recreate blog"
