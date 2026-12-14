@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "experiment_id": "EXP-20261214-imx415-drc",
+  "title": "imx415 DRC/LTM 强逆光动态范围对比",
+  "question": "强逆光下启用 DRC 后，高光压制/暗部提亮/局部对比如何变化？",
+  "hypothesis": "启用 DRC 后高光区域亮度下降、暗部提亮、动态范围压缩更明显",
+  "owner": "jiaqishi",
+  "created_at": "2026-12-14T20:31:45+08:00",
+  "board_default": "rk3588-atk",
+  "platform": "RK3588 / Buildroot 2024.02 / 6.1.141",
+  "sensor": "imx415",
+  "module": "CMK-OT2022-PX1",
+  "lens": "IR0147-50IRC-8M-F20",
+  "csi_port": "CSI2",
+  "iq_file": "/etc/iqfiles/imx415_CMK-OT2022-PX1_IR0147-50IRC-8M-F20.json",
+  "pipeline": {
+    "media": "/dev/media7",
+    "sensor_entity": "m03_b_imx415 2-001a",
+    "dphy": "dphy0",
+    "csi": "csi2",
+    "cif": "cif1",
+    "isp_vir": "rkisp1-vir1",
+    "video": "/dev/video71",
+    "video_self": "/dev/video72",
+    "video_stats": "/dev/video78",
+    "video_params": "/dev/video79",
+    "topo_id": "media7-imx415-2-001a-dphy0-csi2-cif1-rkisp1-vir1-video71",
+    "topo_short": "imx415-2-001a-dphy0-csi2-cif1-rkisp1-vir1-video71"
+  },
+  "variables": [
+    "adrc_calib_v11.DrcTuningPara.Enable"
+  ],
+  "controls": [
+    "光照",
+    "色温",
+    "距离",
+    "帧率",
+    "分辨率",
+    "曝光/增益策略",
+    "IQ 其他模块"
+  ],
+  "success_criteria": [
+    "Ymean/Y_p1/dark_Ymean 可量化变化",
+    "IQ 恢复 sha256 一致"
+  ],
+  "prerequisites": [],
+  "project": "isp",
+  "root": "experiments",
+  "scene": "台灯强逆光（背景高光 + 前景暗）",
+  "pipeline_stage": "RAW / 动态范围",
+  "target_node": "DRC / LTM",
+  "node_key": "drc",
+  "iq_modules": [
+    "adrc_calib_v11"
+  ],
+  "notes": ""
+}

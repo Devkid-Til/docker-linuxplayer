@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>imx415 IQ JSON 逐项解读</title>
+<style>
+:root{
+  --bg:#f6f8fa; --panel:#fff; --ink:#17212b; --muted:#5c6b7a; --line:#dce3ea;
+  --accent:#1f6feb; --accent-soft:#e8f1ff; --ok:#1f8a5b; --ok-soft:#eaf7f0;
+  --warn:#9a6700; --warn-soft:#fff6dd; --off:#57606a; --off-soft:#eef1f4;
+  --code-bg:#0f1720; --code-ink:#e6edf3; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+.main{max-width:1180px;margin:0 auto;padding:28px 22px 80px}
+h1{font-size:26px;margin:0 0 8px;line-height:1.3}
+.subtitle{color:var(--muted);margin:0 0 18px}
+h2{font-size:20px;margin:42px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--line);scroll-margin-top:14px}
+h3{font-size:15px;margin:18px 0 8px}
+p{margin:8px 0}
+code{font-family:var(--mono);font-size:12.5px;background:#eef2f6;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code-bg);color:var(--code-ink);padding:13px 15px;border-radius:8px;overflow:auto;font:12.5px/1.6 var(--mono);margin:8px 0 14px;max-height:430px}
+pre code{background:transparent;padding:0;color:inherit}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.note{background:var(--accent-soft);border-left:4px solid var(--accent);padding:10px 13px;border-radius:6px;margin:12px 0}
+.ok{background:var(--ok-soft);border-left:4px solid var(--ok);padding:10px 13px;border-radius:6px;margin:12px 0}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn);padding:10px 13px;border-radius:6px;margin:12px 0}
+.off{background:var(--off-soft);border-left:4px solid var(--off);padding:10px 13px;border-radius:6px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:11px 13px}
+.card b{display:block;margin-bottom:3px}
+.toc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:16px 0 24px}
+.toc h2{border:0;margin:0 0 8px;padding:0;font-size:16px}
+.toc ol{margin:0;padding-left:22px;columns:2;column-gap:28px}
+.toc li{break-inside:avoid;margin:2px 0}
+.pipeline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0}
+.pipeline a{background:#eef4fb;border:1px solid #cfe0f5;border-radius:6px;padding:4px 8px;font-size:12.5px;white-space:nowrap}
+.pipeline span.arrow{color:var(--muted)}
+section.node{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:16px 0}
+section.node h2{margin-top:0;border-bottom:1px solid var(--line);font-size:19px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.badge{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#eef2f6;color:#334}
+.badge.calib{background:#e8f1ff;color:#124a9c}
+.badge.tune{background:#eaf7f0;color:#16613f}
+.badge.off{background:#eef1f4;color:#4b5563}
+.badge.miss{background:#fff1e6;color:#9a4b00}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f0f4f8}
+.small{font-size:12.5px;color:var(--muted)}
+ul{margin:6px 0;padding-left:22px}
+li{margin:3px 0}
+.back{font-size:12.5px;display:inline-block;margin-top:8px}
+@media(max-width:720px){.toc ol{columns:1}.main{padding:18px 14px 60px}}
+</style>
+</head>
+<body>
+<div class="main">
+<h1>imx415 IQ JSON 逐项解读</h1>
+<p class="subtitle">按 RK3588 ISP 流水线顺序，解释当前板端 <code>/etc/iqfiles/imx415_CMK-OT2022-PX1_IR0147-50IRC-8M-F20.json</code> 里的真实参数、结构、生效方式和最终结果。</p>
+
+<div class="note">
+<b>配套动态流程图：</b><a href="isp-two-paths.html">isp-two-paths.html</a>（像素数据通路与控制/配置通路，可播放、单步、点击节点看详情）。
+</div>
+
+<div class="note">
+<b>阅读说明：</b>本文描述的是板端当天的 <code>main_scene[0] = normal</code>、<code>sub_scene[0] = day</code>、<code>scene_isp30</code> 下的实际字段。JSON 中的数值是“当前配置值”，不是规格上限；大部分模块还带有 <code>Setting[] → Tuning_ISO[]</code> 的 ISO 分档数组，运行时由 RKAIQ 按实际增益插值。
+</div>
+
+<div class="grid">
+  <div class="card"><b>标定数据 Calibration</b>测出来的硬件/光学固定校正表：BLC、DPC、LSC、GIC、CCM、AWB 白点等。</div>
+  <div class="card"><b>调优参数 Tuning</b>算法和画质参数：AE/AWB 策略、NR、Sharp、DRC、Gamma、3D LUT、各种按 ISO 分档的强度/阈值。</div>
+  <div class="card"><b>模块开关 Enable</b>模块是否参与处理；很多实验就是只改这一位，验证模块效果。</div>
+  <div class="card"><b>运行结果</b>RAW → ISP 各节点处理 → 输出 NV12/YUV 或 RGB 帧，再由 3A 闭环影响下一帧。</div>
+</div>
+
+<nav class="toc" id="toc">
+<h2>目录</h2>
+<ol>
+<li><a href="#basics">先补齐几个概念</a></li>
+<li><a href="#cfa">CFA / Bayer 排列方式</a></li>
+<li><a href="#json-tree">IQ JSON 的顶层结构</a></li>
+<li><a href="#video78-79">/dev/video78 与 /dev/video79（3A 统计/参数）</a></li>
+<li><a href="#sensor">sensor_calib / module_calib</a></li>
+<li><a href="#ae">AE：ae_calib（3A 曝光闭环）</a></li>
+<li><a href="#blc">BLC：ablc_calib（黑电平校正）</a></li>
+<li><a href="#dpcc">DPCC：adpcc_calib（坏点校正）</a></li>
+<li><a href="#lsc">LSC：lsc_v2（镜头阴影/空间增益表）</a></li>
+<li><a href="#gic">GIC：agic_calib_v21（绿通道失衡校正）</a></li>
+<li><a href="#awb">AWB：wb_v21（自动白平衡/增益）</a></li>
+<li><a href="#hdr">HDR Merge：amerge_calib_v11</a></li>
+<li><a href="#drc">DRC/LTM：adrc_calib_v11</a></li>
+<li><a href="#dehaze">Dehaze：adehaze_calib_v11</a></li>
+<li><a href="#cac">CAC：cac_v10 / cac_v03（色差校正）</a></li>
+<li><a href="#baynr">Bayer 2DNR / 3DNR</a></li>
+<li><a href="#debayer">Demosaic：debayer</a></li>
+<li><a href="#ccm">CCM：ccm_calib（颜色校正矩阵）</a></li>
+<li><a href="#gamma">DeGamma / Gamma：色调曲线</a></li>
+<li><a href="#lut3d">3D LUT：lut3d_calib</a></li>
+<li><a href="#cproc">CPROC / IE / CPSL / colorAsGrey</a></li>
+<li><a href="#csm">CSM / CGC：RGB→YUV 与色域/范围</a></li>
+<li><a href="#yuv-nr">YNR / CNR / Sharp（YUV 细节）</a></li>
+<li><a href="#aux">ALDCH / AF / gain_v2 及其他辅助项</a></li>
+<li><a href="#summary">全链路结果与实验索引</a></li>
+</ol>
+</nav>
+
+<h2 id="basics">先补齐几个概念</h2>
+<div class="grid">
+<div class="card"><b>Bayer RAW / CFA</b>Sensor 每个像素只记录 R、Gr、Gb、B 四种之一，排列成 Bayer 阵列；所以 RAW 图不是完整 RGB，Demosaic 才把它重建为 RGB。</div>
+<div class="card"><b>RAW 线性域</b>BLC/DPC/LSC/GIC/AWB/Bayer NR/Demosaic 之前的数据基本是线性的光电响应；在这里做增益、黑电平、降噪和插值。</div>
+<div class="card"><b>3A 闭环</b>ISP 硬件把 RAWAE/RAW 直方图/白平衡统计写入 <code>/dev/video78</code>；RKAIQ 的 AE/AWB 算法计算后，把新参数写入 <code>/dev/video79</code>，同时驱动 sensor 曝光/增益。</div>
+<div class="card"><b>场景 / ISO 分档</b>不同场景和不同增益下噪声、动态范围不同；IQ 里按 <code>main_scene → sub_scene → scene_isp30</code> 分场景，再按 <code>LSNR/HSNR × ISO</code> 分档，运行时插值。</div>
+<div class="card"><b>标定 vs 调优</b>标定是用标准光源/图卡测出固定误差表；调优是在标定基线上选择参数、曲线和 3A 策略。两者都会写进同一个 IQ JSON。</div>
+<div class="card"><b>LUT</b>Look-Up Table：1D Gamma 曲线、RAW 域 LSC 空间增益表、RGB 域 3D LUT 都是 LUT，但位置、维度、用途完全不同。</div>
+<div class="card"><b>CFA / Bayer</b>Color Filter Array：Sensor 表面的彩色滤光片阵列；Bayer 是最常见的 2×2 重复排列（RGGB/GRBG/GBRG/BGGR），当前 imx415 为 GBRG。</div>
+</div>
+
+<h3 id="cfa">CFA / Bayer 排列方式</h3>
+<p><b>CFA</b> = Color Filter Array（彩色滤光片阵列）。Sensor 上每个感光像素只透过一种颜色的滤光片，所以 RAW 图每个像素只记录 R、G 或 B 其中一个分量。最常见的 CFA 就是 <b>Bayer 阵列</b>：以 2×2 为一个周期，包含 1 个 R、1 个 B、2 个 G（Gr/Gb）。</p>
+<table>
+<tr><th>Bayer 排列名</th><th>2×2 排列</th><th>RAW 行方向</th><th>说明</th></tr>
+<tr><td><code>RGGB</code></td><td>R G<br>G B</td><td>R-G-R-G / G-B-G-B</td><td>左上角为 R</td></tr>
+<tr><td><code>GRBG</code></td><td>G R<br>B G</td><td>G-R-G-R / B-G-B-G</td><td>RGGB 水平平移一列</td></tr>
+<tr><td><code>GBRG</code></td><td>G B<br>R G</td><td>G-B-G-B / R-G-R-G</td><td>RGGB 上下翻转</td></tr>
+<tr><td><code>BGGR</code></td><td>B G<br>G R</td><td>B-G-B-G / G-R-G-R</td><td>RGGB 旋转 180°</td></tr>
+</table>
+<p>这四个名字只是同一个 Bayer 2×2 模式的四种相位（平移/镜像），ISP 必须知道当前哪种顺序，才能正确执行 BLC 分通道、LSC 四通道表、AWB 增益和 Demosaic。</p>
+<div class="note">
+<b>当前 imx415 的排列：</b>SDK 的 <code>kernel-6.12/drivers/media/i2c/imx415.c</code> 中，imx415 各模式声明的 media bus format 是 <code>MEDIA_BUS_FMT_SGBRG10_1X10</code>（10bit）或 <code>MEDIA_BUS_FMT_SGBRG12_1X12</code>（12bit），即 <b>GBRG</b> 排列：2×2 为 <code>G B / R G</code>。这也是为什么 JSON 里 LSC 分成 <code>greenR</code> 和 <code>greenB</code> 两个绿通道，GIC 专门处理 Gr/Gb 失衡。
+</div>
+<p>注意：CFA 不止 Bayer 一种。手机/高端 sensor 还常见 <b>Quad Bayer</b>（同色 2×2 再组成 4×4 大周期）、RGBW、RYYB、X-Trans 等；它们属于不同的 CFA 排列。当前 imx415 是标准 Bayer GBRG，不是 Quad Bayer。</p>
+
+<h3>先分清两条通路：像素数据通路 vs 控制/配置通路</h3>
+<p>ISP 不是把所有配置和算法按一个线性顺序串起来。真正要分开看：<b>图像像素</b>只沿一条固定的硬件流水线流动；而 <code>sensor_calib</code>、<code>ae_calib</code>、<code>wb_v21</code>、<code>lsc_v2</code> 等是<b>控制/配置数据</b>，由 3A 算法或 IQ 加载逻辑在旁边控制这条流水线，不作为一个“像素节点”插在 Sensor 和 BLC 之间。</p>
+
+<h4>图像像素数据通路（一帧图像实际经过的硬件节点）</h4>
+<div class="pipeline">
+<span class="arrow">Sensor RAW → CSI/DPHY → CIF → ISP vir →</span>
+<a href="#blc">BLC</a><span class="arrow">→</span>
+<a href="#dpcc">DPCC</a><span class="arrow">→</span>
+<a href="#lsc">LSC</a><span class="arrow">→</span>
+<a href="#gic">GIC</a><span class="arrow">→</span>
+<a href="#awb">AWB gain</a><span class="arrow">→</span>
+<a href="#hdr">HDR Merge</a><span class="arrow">→</span>
+<a href="#drc">DRC/LTM</a><span class="arrow">→</span>
+<a href="#dehaze">Dehaze</a><span class="arrow">→</span>
+<a href="#cac">CAC</a><span class="arrow">→</span>
+<a href="#baynr">Bayer 2DNR</a><span class="arrow">→</span>
+<a href="#baynr">Bayer 3DNR</a><span class="arrow">→</span>
+<a href="#debayer">Demosaic</a><span class="arrow">→</span>
+<a href="#ccm">CCM</a><span class="arrow">→</span>
+<a href="#gamma">DeGamma/Gamma</a><span class="arrow">→</span>
+<a href="#lut3d">3D LUT</a><span class="arrow">→</span>
+<a href="#cproc">CPROC/IE</a><span class="arrow">→</span>
+<a href="#csm">CSM</a><span class="arrow">→</span>
+<a href="#yuv-nr">YNR</a><span class="arrow">→</span>
+<a href="#yuv-nr">CNR</a><span class="arrow">→</span>
+<a href="#yuv-nr">Sharp</a><span class="arrow">→</span>
+<a href="#csm">CGC</a><span class="arrow">→</span>
+<a href="#summary">Scaler / NV12 输出</a>
+</div>
+
+<h4>控制/配置通路（决定像素通路每个节点用什么参数）</h4>
+<div class="pipeline">
+<a href="#sensor">sensor_calib / module_calib</a><span class="arrow">（配置表，不是像素节点）</span>
+<span class="arrow">＋ IQ JSON（main_scene → sub_scene → 各模块参数）</span>
+<span class="arrow">→</span>
+<a href="#ae">rkaiq_3A_server：AE / AWB / AF 算法</a>
+<span class="arrow">↔</span>
+<a href="#video78-79">/dev/video78 统计 / /dev/video79 参数</a>
+<span class="arrow">↔</span>
+<span>ISP 硬件（各像素节点）</span>
+</div>
+<p class="small">标定数据和控制参数按归属注入对应节点：<code>sensor_calib</code> 给 3A/sensor driver 做曝光/增益换算；<code>ablc_calib</code> 给 BLC，<code>adpcc_calib</code> 给 DPCC，<code>lsc_v2</code> 给 LSC，<code>wb_v21</code> 给 AWB gain，<code>ccm_calib</code> 给 CCM；<code>ae_calib</code> 给运行在用户态的 AE 算法。它们不是依次流过像素路径的硬件阶段。</p>
+
+<h2 id="json-tree">IQ JSON 的顶层结构</h2>
+<p>当前 imx415 JSON 顶层有 5 个实际数据段：</p>
+<pre><code>{
+  "sensor_calib": { ... },          // Sensor 曝光/增益/时间/寄存器转换标定
+  "module_calib": {                 // 模组基本标定信息
+    "sensor_module": {"FNumber": 1.6, "EFL": 5.2, "LensT": 90, "IRCutT": 90}
+  },
+  "main_scene": [                   // 场景树：len=2
+    {"name": "normal", "sub_scene": [{"name": "day", "scene_isp30": { ...31 个模块... }}]},
+    {"name": "hdr",    "sub_scene": [{"name": "day", "scene_isp30": { ... }}]}
+  ],
+  "main_scene_len": 2,
+  "uapi": [], "uapi_len": 0,
+  "sys_static_cfg": {
+    "algoSwitch": {"enable": 0, "disable_algos": ["DISABLE_AF"], "disable_algos_len": 1}
+  }
+}</code></pre>
+<p><code>scene_isp30</code> 下当前共有 31 个模块：</p>
+<p class="small"><code>ae_calib, wb_v21, ablc_calib, ccm_calib, lut3d_calib, adegamma_calib, agic_calib_v21, debayer, amerge_calib_v11, adrc_calib_v11, agamma_calib_v11, adehaze_calib_v11, adpcc_calib, aldch, cpsl, cproc, ie, colorAsGrey, lsc_v2, bayer2dnr_v2, bayertnr_v2, ynr_v3, cnr_v2, sharp_v4, cac_v03, cac_v10, af_v30, afec, gain_v2, csm, cgc</code></p>
+
+<h3>ISO 分档实际长什么样</h3>
+<p>以 <code>bayer2dnr_v2</code>、<code>ynr_v3</code>、<code>cnr_v2</code>、<code>sharp_v4</code> 为例，结构都是：</p>
+<pre><code>"TuningPara": {
+  "enable": 1,
+  "Setting": [
+    {"SNR_Mode": "LSNR", "Sensor_Mode": "lcg", "Tuning_ISO": [
+        {"iso": 50,   ...参数...},
+        {"iso": 100,  ...参数...},
+        {"iso": 200,  ...参数...},
+        ...
+        {"iso": 204800, ...参数...}
+    ]},
+    {"SNR_Mode": "HSNR", "Sensor_Mode": "hcg", "Tuning_ISO": [ ... ]}
+  ]
+}</code></pre>
+<p>实际 ISO 档位为 <code>50, 100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 51200, 102400, 204800</code>。运行时 RKAIQ 根据当前实际增益，在相邻 ISO 档之间插值得到当前帧使用的那一套参数。</p>
+
+<h2 id="video78-79">3A 闭环节点：/dev/video78 与 /dev/video79</h2>
+<p>这两个不是普通图像输出节点，而是 RK3588 ISP 的 <b>metadata 控制面节点</b>，位于 <code>rkisp-isp-subdev</code> 的两个专用 pad 上，负责让用户态 3A 算法和 ISP 硬件交换“统计结果”和“下一帧参数”。</p>
+<table>
+<tr><th>节点</th><th>media entity</th><th>V4L2 类型 / 格式</th><th>数据方向</th><th>内容</th></tr>
+<tr><td><code>/dev/video78</code></td><td><code>rkisp-statistics</code></td><td><code>V4L2_CAP_META_CAPTURE</code>，格式 <code>V4L2_META_FMT_RK_ISP1_STAT_3A</code>（RK1S）</td><td>ISP 硬件 → 用户态（capture，dequeue 读取）</td><td>每帧统计：<code>RAWAE</code>（曝光均值/网格）、<code>RAWHIST</code>（直方图）、<code>RAWAWB</code>（白平衡统计）、<code>RAWAF</code>（对焦统计）等</td></tr>
+<tr><td><code>/dev/video79</code></td><td><code>rkisp-input-params</code></td><td><code>V4L2_CAP_META_OUTPUT</code>，格式 <code>V4L2_META_FMT_RK_ISP1_PARAMS</code>（RK1P）</td><td>用户态 → ISP 硬件（output，queue 写入）</td><td>各模块使能/更新 mask 和参数结构：BLS、DPCC、LSC、AWB gain、CCM、Gamma、CPROC、YNR/CNR/Sharp 等 ISP 参数</td></tr>
+</table>
+<h3>media graph 里的连接（板端 media-ctl 实测）</h3>
+<pre><code>rkisp-isp-subdev pad1 (SINK)   &lt;- "rkisp-input-params":0 [ENABLED]   (/dev/video79)
+rkisp-isp-subdev pad3 (SOURCE) -&gt; "rkisp-statistics":0 [ENABLED]     (/dev/video78)
+rkisp-isp-subdev pad2 (SOURCE) -&gt; rkisp_mainpath (/dev/video71) 等像素输出</code></pre>
+<p>也就是说：<code>video79</code> 把参数喂给 ISP 的 <code>rkisp-isp-subdev</code>；ISP 处理后，一方面把像素送往 <code>video71/72/73</code> 等路径，另一方面把统计送往 <code>video78</code>。</p>
+<h3>video79 的参数是自动还是手动？会不会写 sensor I2C？</h3>
+<ul>
+<li><b>自动路径（当前实验的实际运行方式）：</b><code>rkaiq_3A_server</code> 读取 <code>/dev/video78</code> 的统计，运行 AE/AWB/AF 算法，按当前增益选择/插值 IQ JSON 里的 ISO 分档和光源表，然后每帧把参数打包写入 <code>/dev/video79</code>。用户不需要手动写 79 节点。</li>
+<li><b>手动路径一（调参常用）：</b>用官方 PC tuning tool 通过 <code>rkaiq_tool_server</code> 实时修改 IQ 参数，RKAIQ 仍在运行，但用修改后的参数继续写 <code>/dev/video79</code>；或者像当前实验系统那样改 IQ JSON 后重启 <code>rkaiq_3A_server</code>，让它加载新表再写 79。</li>
+<li><b>手动路径二（底层控制）：</b>自己写 V4L2 <code>META_OUTPUT</code> 客户端打开 <code>/dev/video79</code> 直接 queue params buffer，可以完全接替 3A 给 ISP 下发参数；但这时要和 <code>rkaiq_3A_server</code> 协调（不能两边同时控制），而且必须自己构造完整合法的参数结构，不适合日常使用。</li>
+<li><b>sensor I2C 是另一条输出：</b><code>/dev/video79</code> 只写 ISP 硬件参数（BLS、LSC、AWB gain、CCM、Gamma、NR、Sharp 等），不会通过 79 直接写 sensor 寄存器。AE 算出的曝光时间/增益由 <code>rkaiq_3A_server</code> 通过 sensor 子设备控制接口（最终是 <b>I2C</b>）写 sensor 寄存器；ISP 数字增益等才走 79。</li>
+<li><b>参数对 sensor I2C 的间接影响：</b>改 <code>ae_calib</code> 的 <code>Route/DySetpoint/Evbias</code>、<code>sensor_calib</code> 的 <code>Gain2Reg/Time2Reg/CISGainSet</code> 或 HDR/场景模式，会改变 AE 的目标或换算，从而改变 I2C 写 sensor 的曝光/增益值；而改 CCM、Gamma、3D LUT、Sharp、NR、LSC、GIC 等纯 ISP 画质参数，只会改变写入 79 的 ISP 配置，不会直接改 sensor 的曝光/增益寄存器。</li>
+</ul>
+
+<h3>3A 闭环怎么跑</h3>
+<pre><code>ISP 硬件处理第 N 帧
+   ├─ 像素输出 → /dev/video71（mainpath 等）
+   └─ 统计写入 → /dev/video78（RAWAE/RAWHIST/RAWAWB/RAWAF）
+                      │
+                      ▼
+              rkaiq_3A_server 读取统计
+              （AE/AWB/AF 算法 + IQ JSON 参数表）
+                      │
+          ┌───────────┴────────────┐
+          ▼                        ▼
+  写 /dev/video79（ISP params）   I2C 写 sensor 曝光/增益
+          │
+          ▼
+  驱动把参数应用到后续帧（shadow 寄存器，通常有 1–2 帧延迟）</code></pre>
+<ul>
+<li><code>video78</code> 是 ISP 的“眼睛”：AE 靠 RAWAE/直方图决定曝光和增益，AWB 靠 RAWAWB 判断光源和白点，AF 靠 RAWAF（当前无 VCM 且 AF 被禁用）。</li>
+<li><code>video79</code> 是 ISP 的“控制信号”：RKAIQ 把 IQ JSON 里的模块参数、3A 计算出的增益/曝光/颜色/降噪/锐化参数打包成 params buffer 写进去。</li>
+<li>它们传的是固定大小的 <b>meta 结构体</b>，不是图像帧；普通抓帧只打开 <code>/dev/video71</code>，所以平时看不到这两个节点。</li>
+<li>我们的参数实验修改 IQ JSON 后重启 <code>rkaiq_3A_server</code>，本质就是让它重新加载 IQ 并把新参数持续写到 <code>/dev/video79</code>；抓帧脚本只负责从 <code>/dev/video71</code> 收图。</li>
+</ul>
+
+<section class="node" id="sensor">
+<h2>1. sensor_calib / module_calib：Sensor 与模组基础标定</h2>
+<div class="badges"><span class="badge calib">标定数据</span><span class="badge">配置/控制数据，不是像素节点</span><span class="badge">JSON：顶层</span></div>
+<h3>解决什么问题</h3>
+<p>告诉 3A 和 driver：这颗 sensor 支持什么增益/曝光范围、逻辑值如何转换成寄存器值、当前模组的光学参数是什么。它是 AE 能正确控制曝光和增益的前提。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"sensor_calib": {
+  "resolution": {"width": 3840, "height": 2160},
+  "Gain2Reg": {"GainMode": "EXPGAIN_MODE_NONLINEAR_DB",
+               "GainRange": [1, 246.45, 16, 0, 1, 16, 3943]},
+  "Time2Reg": {"fCoeff": [0, 0, 1, 0.5]},
+  "CISGainSet": {
+    "CISAgainRange": {"Min": 1, "Max": 31.6},
+    "CISExtraAgainRange": {"Min": 1, "Max": 1},
+    "CISDgainRange": {"Min": 1, "Max": 125.9},
+    "CISIspDgainRange": {"Min": 1, "Max": 32},
+    "CISHdrGainIndSetEn": 1
+  },
+  "CISTimeSet": {
+    "Linear": {"CISTimeRegMin": 8, "CISLinTimeRegMaxFac": {"fCoeff": [1, 26]},
+               "CISTimeRegOdevity": {"fCoeff": [1, 0]}},
+    "Hdr": [{"name": "HDR_TWO_FRAME", ...}, {"name": "HDR_THREE_FRAME", ...}]
+  },
+  "CISDcgSet": {"Linear": {"support_en": 0, "dcg_ratio": 2.6, ...}, "Hdr": {...}},
+  "CISExpUpdate": {"Linear": {"time_update": 2, "gain_update": 2, "dcg_update": 1}, "Hdr": {...}},
+  "CISMinFps": 10,
+  "CISFlip": 0
+},
+"module_calib": {"sensor_module": {"FNumber": 1.6, "EFL": 5.2, "LensT": 90, "IRCutT": 90}}</code></pre>
+<h3>参数怎么理解 / 怎么生效</h3>
+<table>
+<tr><th>字段</th><th>含义</th><th>最终结果</th></tr>
+<tr><td><code>Gain2Reg</code></td><td>逻辑增益 → sensor 寄存器值；GainMode 为非线性 dB 映射</td><td>3A 算出的目标增益能准确落到 sensor</td></tr>
+<tr><td><code>Time2Reg</code></td><td>曝光时间 → 寄存器行数/时间码</td><td>曝光时间可控，AE 才能稳定</td></tr>
+<tr><td><code>CISGainSet</code></td><td>模拟增益、数字增益、ISP 数字增益各自范围</td><td>限制 3A 只能在硬件有效范围内调增益</td></tr>
+<tr><td><code>CISTimeSet</code></td><td>曝光时间寄存器范围/奇偶/线性与 HDR 支持</td><td>决定最短/最长曝光和 HDR 时序</td></tr>
+<tr><td><code>CISExpUpdate</code></td><td>曝光/增益参数延迟更新帧数</td><td>3A 调节与生效帧的时序对齐</td></tr>
+<tr><td><code>module_calib</code></td><td>光圈 FNumber=1.6、等效焦距 EFL=5.2、LensT/IRCutT=90</td><td>给 AWB/AE/色彩和模组识别提供基础信息</td></tr>
+</table>
+<p><b>一句话：</b>它不是画质滤镜，而是把 3A 的抽象曝光/增益目标翻译成 sensor 可执行动作的“翻译表和边界表”。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="ae">
+<h2>2. AE：ae_calib（曝光闭环）</h2>
+<div class="badges"><span class="badge tune">3A 策略/调优</span><span class="badge">用户态控制算法，不是像素节点</span><span class="badge">模块：ae_calib</span></div>
+<h3>解决什么问题</h3>
+<p>AE 用统计信息判断画面亮度，决定曝光时间、模拟增益、ISP 数字增益的分配，使画面达到目标亮度，同时避免闪烁、过曝和暗部死黑。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"ae_calib": {
+  "CommCtrl": {
+    "Enable": 1,
+    "AecGridWeight": [1, 1, 1, ... 共 225 个权重],
+    "AecAntiFlicker": {...}, "AecSpeed": {"SmoothEn":..., "DampOver":..., ...},
+    "AecEnvLvCalib": {"Enable": 0, "CalibFNumber": 1.6, "CurveCoeff": [0.02859, 0.5972]}
+  },
+  "LinearAeCtrl": {
+    "ToleranceIn": 10, "ToleranceOut": 15, "Evbias": 0,
+    "StrategyMode": "AECV2_STRATEGY_MODE_LOWLIGHT",
+    "Route": {
+      "TimeDot": [0, 0.01, 0.01, 0.03, 0.03, 0.03],
+      "GainDot": [1, 1, 4, 4, 8, 512],
+      "IspDGainDot": [1, 1, 1, 1, 1, 1]
+    },
+    "DySetpoint": {
+      "ExpLevel": [0, 0.096, 0.192, 0.576, 0.96, 1.344],
+      "DySetpoint": [45, 45, 40, 38, 33, 30]
+    },
+    "BackLightCtrl": {...}, "OverExpCtrl": {...}
+  },
+  "HdrAeCtrl": {...}, "IrisCtrl": {"Enable": 0, ...}, "SyncTest": {"Enable": 0, ...}
+}</code></pre>
+<h3>怎么生效</h3>
+<ul>
+<li><code>AecGridWeight</code>：225 个测光块权重，决定画面哪些区域更影响曝光目标；</li>
+<li><code>Route</code>：亮度变化时先调曝光时间还是先调增益；当前表显示低照度阶段逐渐提高 Gain，而 ISP 数字增益基本保持 1；</li>
+<li><code>DySetpoint</code>：不同曝光等级对应的目标亮度曲线；当前从 45 到 30，低光目标略低以减少噪声放大；</li>
+<li><code>ToleranceIn/ToleranceOut</code>：进入/退出调节的滞回范围，避免画面在目标附近来回抖动；</li>
+<li><code>Evbias</code>：整体曝光补偿偏移；</li>
+<li><code>HdrAeCtrl</code>：HDR 模式下的多帧曝光比例控制；当前 normal 场景主要用 LinearAeCtrl；</li>
+<li><code>AecAntiFlicker</code>：50/60Hz 防闪烁策略（当前字段存在）。</li>
+</ul>
+<p><b>最终结果：</b>决定每一帧的曝光时间和增益，进而影响亮度、噪声、动态范围；它也影响后面很多按 ISO 分档的模块选择哪一档参数。注意 AE 算法运行在用户态 <code>rkaiq_3A_server</code> 中，读取 <code>/dev/video78</code> 统计后把结果写入 <code>/dev/video79</code> 并控制 sensor；它不是像素通路上的一个图像处理阶段。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-ae</code>（Evbias 改动在当前场景下变化较小，后续可改目标亮度/测光权重或低光场景复测）。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="blc">
+<h2>3. BLC：ablc_calib（黑电平校正）</h2>
+<div class="badges"><span class="badge calib">标定数据</span><span class="badge">域：RAW 线性</span><span class="badge">模块：ablc_calib</span></div>
+<h3>解决什么问题</h3>
+<p>Sensor 在没有光时输出也不是 0，而有固定底噪/黑电平偏置；BLC 在去马赛克前把黑电平减掉，让暗部回到线性零点，避免暗部发灰、偏色和后续增益把黑位放大。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"ablc_calib": {
+  "BlcTuningPara": {
+    "enable": 1,
+    "BLC_Data": {
+      "ISO":       [50, 100, 200, 400, 800, 1600, 3200, 10000, 12800, 25600, 51200, 102400, 204800],
+      "R_Channel": [200, 200.375, 200.688, 200, 199, 203, 204, 209, 209, 209, 209, 209, 209],
+      "Gr_Channel":[200, 200.313, 200, 199, 199, 203, 204, 208, 208, 208, 208, 208, 208],
+      "Gb_Channel":[200, 200.25, 200, 199, 199, 202, 202, 205, 205, 205, 205, 205, 205],
+      "B_Channel": [200, 200.25, 200, 199, 199, 201, 201, 204, 204, 204, 204, 204, 204]
+    }
+  },
+  "Blc1TuningPara": {"enable": 0, "BLC_Data": {...}}
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<p>按当前 ISO 查找 R/Gr/Gb/B 四个通道的黑电平，逐像素从 RAW 中减去该偏置（并按硬件位宽裁切）。当前值约 200，高 ISO 略升到 209，体现了暗电流/增益相关的漂移。减掉以后：暗部接近 0，颜色不发灰；否则后续 AWB、CCM、Gamma 都会处理错误基线。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-blc</code>：关闭 BLC 后 dark_Ymean 28.37 → 53.54，Y_p1 22 → 49，暗部明显抬升发灰。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="dpcc">
+<h2>4. DPCC：adpcc_calib（坏点/缺陷像素校正）</h2>
+<div class="badges"><span class="badge calib">标定/检测参数</span><span class="badge">域：RAW</span><span class="badge">模块：adpcc_calib</span></div>
+<h3>解决什么问题</h3>
+<p>Sensor 上存在 hot pixel（常亮）、dead pixel（常暗）或响应异常的坏点；如果不处理，经过 Demosaic 和 Sharp 后会变成亮斑/暗点或周边彩色伪影。DPCC 在 RAW 域把它们检测出来并用邻域像素修正。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"adpcc_calib": {
+  "DpccTuningPara": {
+    "Enable": 1,
+    "Fast_Mode": {
+      "Fast_mode_en": 1, "Single_enable": 1, "Double_enable": 1, "Triple_enable": 1,
+      "Fast_Data": {
+        "ISO": [50, 100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 51200, 102400, 204800],
+        "Single_level": [1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 0, 0],
+        "Double_level": [1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 0, 0],
+        "Triple_level": [1, 1, 1, 1, 1, 1, 2, 3, ...]
+      }
+    },
+    "Expert_Mode": {
+      "stage1_Enable": 1, "grayscale_mode": 0, "dpcc_out_sel": 1,
+      "SetEnable": ["ISO", "fix_set", "set1", "set2", "set3"],
+      "set1": {"RK": {"RK_enable": [1,...], "rb_sw_mindis": [0,...]}, "LC": {...}, ...}
+    },
+    "Sensor_dpcc": {
+      "sensor_dpcc_auto_en": 0, "max_level": 20,
+      "SensorDpcc_Data": {"ISO": [50,...,204800], "level_single": [19,...], "level_multiple": [19,...]}
+    }
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<ul>
+<li><code>Fast_Mode</code>：按 ISO 给单点/双点/三连点坏点设置校正等级；ISO 越高阈值等级越高；</li>
+<li><code>Expert_Mode</code>：更细粒度的坏点检测参数（RK/LC/PG/RND/RG/RO 等子模式/阈值），当前启用；</li>
+<li><code>Sensor_dpcc</code>：与 sensor 内部坏点校正相关配置，当前自动使能为 0。</li>
+</ul>
+<p>最终结果是减少单点亮/暗坏点及坏点引起的彩色边缘。实验中开关 DPCC 时，孤立亮点/暗点指标有小幅变化；当前场景不是坏点主导，所以肉眼变化不显著。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-dpcc</code>。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="lsc">
+<h2>5. LSC：lsc_v2（镜头阴影校正 / RAW 空间增益表）</h2>
+<div class="badges"><span class="badge calib">标定数据</span><span class="badge">域：RAW</span><span class="badge">模块：lsc_v2</span></div>
+<h3>解决什么问题</h3>
+<p>镜头和 IR-cut 会造成中心亮四角暗（亮度 shading）和四通道角落衰减不一致（颜色 shading）。LSC 在 RAW 域按空间位置对每个颜色通道乘增益，把画面响应校正均匀，给后面的 AWB、Demosaic、CCM 提供一致基准。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"lsc_v2": {
+  "common": {
+    "enable": 1,
+    "resolutionAll": [{
+      "name": "3840x2160",
+      "lsc_sect_size_x": [240, 240, ... 共 16 段],
+      "lsc_sect_size_y": [135, 135, ... 共 16 段]
+    }]
+  },
+  "alscCoef": {
+    "damp_enable": 1,
+    "illAll": [
+      {"name": "A", "tableUsed": ["A_100", "A_70"], "gains": [...], ...},
+      {"name": "CWF", ...}, {"name": "D50", ...}, {"name": "D65", ...},
+      {"name": "D75", ...}, {"name": "HZ", ...}, {"name": "TL84", ...},
+      {"name": "GRAY", ...}, ...
+    ]
+  },
+  "tbl": {
+    "tableAll": [
+      {"name": "3840x2160_A_100", "resolution": "3840x2160",
+       "illumination": "A", "vignetting": 100,
+       "lsc_samples_red":    {"uCoeff": [2440, 2083, 1816, ..., 共 289 个]},
+       "lsc_samples_greenR": {"uCoeff": [ ... 289 个 ]},
+       "lsc_samples_greenB": {"uCoeff": [ ... 289 个 ]},
+       "lsc_samples_blue":   {"uCoeff": [ ... 289 个 ]}}
+      // 共 16 组：A/CWF/D50/D65/D75/HZ/TL84 × 100/70 渐晕档 + GRAY_0
+    ]
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<ul>
+<li>根据当前分辨率（当前只有 3840×2160 表）、识别到的光源、渐晕/配置选择对应表；</li>
+<li>对 RAW 图每个空间网格位置按 R/Gr/Gb/B 四个通道取 <code>uCoeff</code> 增益，硬件在网格间插值后作用于像素；</li>
+<li>中心区域增益低、四角增益高（例如 A_100 的 red 表开头系数 2440、2083、1816 往下体现空间变化），从而把渐晕拉平；</li>
+<li>因为增益会放大四角噪声，所以 LSC 与 NR/Sharp 是联动的。</li>
+</ul>
+<p><b>最终结果：</b>均匀场景中心和四角亮度一致、角落不偏色；如果关闭 LSC，会看到四角暗、角落颜色偏差。实际工程中 LSC 是每个镜头/模组/IR-cut 必做的标准标定项；我们板子的 IQ 已经包含上述 16 组 LSC 标定表。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-lsc</code>（固定场景下关闭 LSC 对比）。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="gic">
+<h2>6. GIC：agic_calib_v21（Gr/Gb 失衡校正）</h2>
+<div class="badges"><span class="badge calib">标定/算法参数</span><span class="badge">域：RAW</span><span class="badge">模块：agic_calib_v21</span></div>
+<h3>解决什么问题</h3>
+<p>Bayer 阵列里绿色分 Gr/Gb 两个位置，如果两路响应或噪声不一致，暗部/高清区域容易出现绿色/品红色纹理或棋盘格色噪。GIC 对 Gr/Gb 失衡做校正。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"agic_calib_v21": {
+  "GicTuningPara": {
+    "enable": 0,
+    "gr_ration": 0,
+    "GicData": {
+      "ISO": [50, 100, ..., 204800],
+      "min_busy_thre": [40, 40, ...], "min_grad_thr1": [16, 16, ...],
+      "min_grad_thr2": [8, 8, ...], "k_grad1": [64, 64, ...],
+      "k_grad2": [2, 2, ...], "gb_thre": [32, 32, ...],
+      "maxCorV": [10, 10, ...], "maxCorVboth": [20, 20, ...],
+      "dark_thre": [120, 120, ...], "globalStrength": [...], ...
+    }
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<p>当前 IQ 里 <code>enable=0</code>，所以 GIC 默认不参与处理；如果打开，会根据 ISO 选择阈值/强度参数，只在校正量满足阈值和梯度条件时对 Gr/Gb 差值做修正。已有实验中把 <code>enable</code> 从 0 改 1，在当前桌面场景变化很小，说明当前场景下 Gr/Gb 失衡不严重。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-gic</code>。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="awb">
+<h2>7. AWB：wb_v21（自动白平衡与 RAW 增益）</h2>
+<div class="badges"><span class="badge tune">3A 策略/标定组合</span><span class="badge">域：RAW 统计 + RAW 增益</span><span class="badge">模块：wb_v21</span></div>
+<h3>解决什么问题</h3>
+<p>不同光源（白炽灯 A、荧光灯 TL84/CWF、日光 D50/D65/D75、混合光 HZ 等）色温不同，白色物体拍出来会偏黄/偏蓝。AWB 根据 RAW 统计识别光源并计算全局 R/B 增益，让中性物体保持中性，同时给 CCM 提供当前光源估计。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"wb_v21": {
+  "control": {"byPass": 0, "mode": "CALIB_WB_MODE_AUTO"},
+  "manualPara": {"mode": "CALIB_MWB_MODE_WBGAIN",
+                 "cfg": {"mwbGain": [1, 1, 1, 1], "scene": ..., "cct": ...}},
+  "autoPara": {
+    "uvDetectionEnable": 1, "xyDetectionEnable": 1, "yuvDetectionEnable": 1,
+    "lsUsedForYuvDet": ["A", "CWF", "D50", "D65", "D75", "HZ", ...],
+    "limitRange": {"maxR": [230], "minR": [3], "maxG": [230], "minG": [3],
+                   "maxB": [230], "minB": [3], "maxY": [230], "minY": [3]},
+    "lightSources": [
+      {"name": "A",    "standardGainValue": [1.33574, 1, 1, 3.23439], ...},
+      {"name": "D50",  "standardGainValue": [1.90858, 1, 1, 1.99856], ...},
+      {"name": "D65",  "standardGainValue": [2.32272, 1, 1, 1.76158], ...},
+      {"name": "D75",  "standardGainValue": [2.38815, 1, 1, 1.59125], ...},
+      {"name": "TL84", "standardGainValue": [1.79946, 1, 1, 2.63592], ...},
+      ...
+    ]
+  },
+  "autoExtPara": {
+    "dampFactor": {"dFStep": 0.05, "dFMin": 0.7, "dFMax": 0.9, ...},
+    "wbGainClip": {...}, "smartRun": {...}, "tolerance": {...}
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<ul>
+<li><code>lightSources</code>：每个光源的 UV/XY 区域和标准增益；例如 A 光源标准增益 R/B 约 1.34/3.23，D65 约 2.32/1.76；算法用 RAW 统计判断当前落在哪个光源区域；</li>
+<li><code>uvDetection/xyDetection/yuvDetection</code>：多种白点检测方式；</li>
+<li><code>limitRange</code>：R/G/B/Y 增益上下限和亮度范围，防止异常光源下增益失控；</li>
+<li><code>dampFactor/tolerance</code>：平滑和滞回，避免光源切换时增益跳变；</li>
+<li><code>manualPara</code>：手动固定增益模式；我们的 AWB 实验用 <code>mode=MANUAL + mwbGain</code> 关掉白平衡来验证偏移。</li>
+</ul>
+<p><b>最终结果：</b>白平衡后的 RAW 让中性区域不再整体偏黄/偏蓝；AWB 估出的光源/白点还会供 CCM 插值使用。AWB 错误会导致后续 CCM 选错矩阵，颜色偏差会被放大。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-awb</code>（手动 unity gain 对比）。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="hdr">
+<h2>8. HDR Merge：amerge_calib_v11（多曝光融合）</h2>
+<div class="badges"><span class="badge tune">算法/曲线</span><span class="badge">域：RAW 线性</span><span class="badge">模块：amerge_calib_v11</span></div>
+<h3>解决什么问题</h3>
+<p>高动态场景里单帧曝光无法同时保留高光和暗部；多帧 HDR 用长、中、短不同曝光 RAW 在线性域按权重融合，扩展动态范围。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"amerge_calib_v11": {
+  "MergeTuningPara": {
+    "BaseFrm": "BASEFRAME_LONG",
+    "CtrlDataType": "CTRLDATATYPE_ENVLV",
+    "ByPassThr": 0.01,
+    "LongFrmModeData": {
+      "OECurve": {"CtrlData": [...], "Smooth": [...], "Offset": [...]},
+      "MDCurve": {"MoveCoef": [...], "LM_smooth": [...], "LM_offset": [...],
+                  "MS_smooth": [...], "MS_offset": [...]},
+      "OECurve_damp": 0.3, "MDCurveLM_damp": 0.3, "MDCurveMS_damp": 0.3
+    },
+    "ShortFrmModeData": {
+      "OECurve": {...}, "MDCurve": {...},
+      "OECurve_damp": 0.3, "MDCurve_damp": 0.3
+    }
+  }
+}</code></pre>
+<h3>怎么生效 / 当前状态</h3>
+<p>长帧作为基准，短帧通过 OE（曝光相关）和 MD（运动/差异检测）曲线决定融合权重，阻尼参数防止帧间闪烁或鬼影。当前 IQ 同时有 <code>normal</code> 和 <code>hdr</code> 两套 scene，且 <code>sensor_calib.CISHdrSet</code> 里写有 <code>hdr_mode: RK_AIQ_ISP_HDR_MODE_2_LINE_HDR</code>；但当前板端驱动/控制没有可用的 HDR/DOL sensor 模式控制，无法做真实多帧 HDR Merge 实验，先理解字段，不做虚假结论。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="drc">
+<h2>9. DRC/LTM：adrc_calib_v11（动态范围压缩/局部色调映射）</h2>
+<div class="badges"><span class="badge tune">算法/曲线</span><span class="badge">域：线性/色调映射阶段</span><span class="badge">模块：adrc_calib_v11</span></div>
+<h3>解决什么问题</h3>
+<p>强逆光或高动态场景中，高光可能过曝、暗部过暗；DRC/LTM 通过全局压缩和局部映射，把亮部压下来、暗部提起来，同时控制光晕、噪点和自然度。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"adrc_calib_v11": {
+  "DrcTuningPara": {
+    "Enable": 0,
+    "CtrlDataType": "CTRLDATATYPE_ENVLV",
+    "DrcGain": {"CtrlData": [...], "DrcGain": [1,1,... 共 13 档], "Alpha": [...], "Clip": [...]},
+    "HiLight": {"CtrlData": [...], "Strength": [...]},
+    "LocalSetting": {"LocalData": [...], "curPixWeit": ..., "preFrameWeit": ...,
+                     "Range_force_sgm": ..., "Range_sgm_cur": ..., "Space_sgm_cur": ...},
+    "CompressSetting": {"Mode": ..., "Manual_curve": [...]},
+    "Scale_y": [0, 2, 20, 76, 193, 381, ..., 共 17 点],
+    "Edge_Weit": 0.0627451, "OutPutLongFrame": 0, "IIR_frame": 2, "damp": 0.9
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<p><code>Enable</code> 是总开关，当前默认 0（关闭）；<code>DrcGain</code>、<code>HiLight</code>、<code>LocalSetting</code>、<code>CompressSetting</code>、<code>Scale_y</code> 是局部映射/压缩/边缘保护曲线。<code>damp</code>/<code>IIR_frame</code> 控制帧间平滑，避免视频中亮度呼吸。我们在强逆光场景下把 <code>Enable</code> 打开并把 <code>DrcGain</code> 从 1 提到 2，得到暗部亮度提升、高光压缩和对比度变化；详见 DRC 实验。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-drc</code>（强逆光，DrcGain=2）。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="dehaze">
+<h2>10. Dehaze：adehaze_calib_v11（去雾/局部对比增强）</h2>
+<div class="badges"><span class="badge tune">算法/曲线</span><span class="badge">域：线性/RGB 过渡阶段</span><span class="badge">模块：adehaze_calib_v11</span></div>
+<h3>解决什么问题</h3>
+<p>雾霾、逆光或灰蒙蒙的场景对比度低；Dehaze 估计雾气/大气光并提升局部对比和通透度，但过强会放大噪声、造成过对比和边缘伪影。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"adehaze_calib_v11": {
+  "DehazeTuningPara": {
+    "Enable": 1,
+    "CtrlDataType": "CTRLDATATYPE_ENVLV",
+    "cfg_alpha": 0, "ByPassThr": 0.01,
+    "dehaze_setting": {
+      "en": 0, "air_lc_en": 1, "stab_fnum": 8,
+      "sigma": 255, "wt_sigma": 8, "air_sigma": 120, "tmax_sigma": 0.01,
+      "DehazeData": {"CtrlData": [...], "dc_min_th": [...], ...}
+    },
+    "enhance_setting": {
+      "en": 1,
+      "enhance_curve": [17 个点],
+      "EnhanceData": {"CtrlData": [...], "enhance_value": [...], "enhance_chroma": [...]}
+    },
+    "hist_setting": {"en": 0, ...}
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<p>当前 <code>Enable=1</code>，但 <code>dehaze_setting.en=0</code>（去雾核心未开），<code>enhance_setting.en=1</code>（局部增强开启）。<code>enhance_curve</code> 和 <code>EnhanceData</code> 按环境亮度选择增强强度和色度处理。关闭 <code>Enable</code> 会同时关掉增强，实验中看到 HF 和暗部亮度变化。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-dehaze</code>。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="cac">
+<h2>11. CAC：cac_v10 / cac_v03（镜头色差校正）</h2>
+<div class="badges"><span class="badge miss">标定文件缺失</span><span class="badge off">当前关闭</span><span class="badge">域：RAW / 去马赛克前</span></div>
+<h3>解决什么问题</h3>
+<p>镜头对不同波长的放大率和位置响应不同，导致画面边缘高反差物体出现红/青色边（横向色差）。CAC 需要镜头的 PSF（点扩散函数）标定文件，按视场位置对不同通道做几何/强度校正。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"cac_v10": {
+  "SettingPara": {
+    "enable": 0,
+    "psf_path": "/etc/iqfiles/cac_map_42x24x34.bin",
+    "psf_shift_bits": 2, "center_en": 0, "center_x": 0, "center_y": 0
+  },
+  "TuningPara": {"SettingByIso": [
+    {"iso": 50, "bypass": 0, "global_strength": ..., "strength_table": [...]},
+    ... 共 14 档
+  ]}
+},
+"cac_v03": {"SettingPara": {"enable": 0}, "TuningPara": {...}}</code></pre>
+<h3>怎么生效 / 当前状态</h3>
+<p>如果启用，硬件会读取 <code>psf_path</code> 指向的 PSF 文件，并按 ISO 档的 strength table 对空间位置做色差校正。当前板子上 <code>/etc/iqfiles/cac_map_42x24x34.bin</code> 不存在，且 <code>enable=0</code>，所以 CAC 未参与处理；这就是之前 CAC 节点实验无法进行的原因。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="baynr">
+<h2>12. Bayer 2DNR / Bayer 3DNR</h2>
+<div class="badges"><span class="badge tune">调优参数（按 ISO 分档）</span><span class="badge">域：RAW</span><span class="badge">模块：bayer2dnr_v2, bayertnr_v2</span></div>
+<h3>解决什么问题</h3>
+<p>在 Demosaic 前对 Bayer RAW 降噪，避免单通道噪声在插值后被放大成彩色噪声：<b>Bayer 2DNR</b> 做空域保边降噪；<b>Bayer 3DNR</b> 利用帧间信息做时域递归降噪，静止区更干净，运动区要降低权重防止拖尾。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>// bayer2dnr_v2.TuningPara.Setting[0] (LSNR/lcg), Tuning_ISO[0] iso=50
+{"iso": 50, "gauss_guide": 0, "filter_strength": 0.2, "edgesofts": 1,
+ "ratio": 0.01, "weight": 0.49, "pix_diff": 16383, "diff_thld": 1024,
+ "hdr_dgain_scale_s": 0, "hdr_dgain_scale_m": 0}
+
+// 同样有 Setting[1] HSNR/hcg，各含 iso 50..204800 共 13 档
+// bayertnr_v2.TuningPara.Setting[0].Tuning_ISO[0] iso=50
+{"iso": 50, "thumbds": 8, "lo_enable": 1, "hi_enable": 1,
+ "lo_med_en": 1, "lo_gsbay_en": 1, "lo_gslum_en": 1,
+ "hi_med_en": 1, "hi_gslum_en": 1, "hi_wgt_comp": 0,
+ "clipwgt": 0, "global_pk_en": 0, "global_pksq": 0, "hidif_th": 0,
+ "lo_filter_strength": 1.8, "hi_filter_strength": 1.8,
+ "soft_threshold_ratio": 0, ...}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<ul>
+<li>两者都在 <code>Setting[] → Tuning_ISO[]</code> 里按 LSNR/HSNR 和 ISO 分档；</li>
+<li>2DNR 的 <code>filter_strength</code>、<code>edgesofts</code>、<code>ratio</code>、<code>weight</code>、<code>diff_thld</code> 等控制空域降噪强度和边缘保持；</li>
+<li>3DNR 的 <code>lo_*/hi_*</code> 是低/高亮度区域滤波开关，<code>lo_filter_strength/hi_filter_strength</code> 强度和运动/差异阈值控制时域递归，<code>damp</code> 防止闪烁；</li>
+<li>当前桌面正常光照下关闭 2DNR 变化小；关闭 3DNR 时帧间噪声显著上升，验证了时域降噪作用。</li>
+</ul>
+<p class="small">已有实验：<code>EXP-20261214-imx415-bayernr</code>、<code>EXP-20261214-imx415-bayer3dnr</code>。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="debayer">
+<h2>13. Demosaic：debayer（Bayer → RGB）</h2>
+<div class="badges"><span class="badge tune">算法参数</span><span class="badge">域：Bayer RAW → RGB</span><span class="badge">模块：debayer</span></div>
+<h3>解决什么问题</h3>
+<p>Bayer 每个像素只有一个颜色分量；Demosaic 用邻域信息重建完整 R/G/B。它决定细节、zipper 伪影、伪彩和边缘质量，是 RAW 噪声进入 RGB 彩色噪声的入口。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"debayer": {
+  "param": {
+    "debayer_en": 1,
+    "debayer_filter1": [2, -6, 0, 6, -2],
+    "debayer_filter2": [2, -4, 4, -4, 2],
+    "debayer_gain_offset": 4, "debayer_offset": 1, "debayer_clip_en": 1,
+    "debayer_filter_g_en": 1, "debayer_filter_c_en": 1,
+    "debayer_thed0": 3, "debayer_thed1": 6, "debayer_dist_scale": 8,
+    "debayer_cnr_strength": 5, "debayer_shift_num": 2,
+    "array": {
+      "ISO": [50, 100, 200, 400, 800, 1600, 3200, 6400, 12800],
+      "sharp_strength": [4, 4, 4, 4, 4, 4, 4, 4, 4],
+      "debayer_hf_offset": [1, 1, 1, 1, 1, 1, 1, 1, 1]
+    }
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<ul>
+<li><code>debayer_filter1/2</code> 是方向/色差插值滤波系数；<code>debayer_thed0/thed1</code>、<code>dist_scale</code> 控制边缘方向选择阈值；</li>
+<li><code>debayer_filter_g_en</code>、<code>debayer_filter_c_en</code>：G/色度滤波开关；</li>
+<li><code>debayer_cnr_strength=5</code>：去马赛克后的色度降噪强度；</li>
+<li><code>array</code>：按 ISO 给 <code>sharp_strength</code> 和 <code>debayer_hf_offset</code> 微调细节/高频偏移。</li>
+</ul>
+<p>最终结果是从单通道 RAW 还原出完整 RGB 图像；参数或 <code>debayer_filter_c_en</code>/<code>debayer_cnr_strength</code> 变化会改变高频细节、伪彩和边缘彩色噪点。实验中关闭色度滤波或降低 debayer CNR 后，HF_chroma 和色噪上升。</p>
+<p class="small">输入排列由驱动 media bus format 指定：当前 imx415 是 GBRG（<code>MEDIA_BUS_FMT_SGBRG10_1X10</code> / <code>SGBRG12_1X12</code>），Demosaic 按这个相位判断邻域中哪个是 R/G/B；排列错误会导致严重偏色和插值错误。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-demosaic</code>。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="ccm">
+<h2>14. CCM：ccm_calib（颜色校正矩阵）</h2>
+<div class="badges"><span class="badge calib">多光源标定矩阵</span><span class="badge tune">插值/饱和度策略</span><span class="badge">域：RGB</span></div>
+<h3>解决什么问题</h3>
+<p>Sensor 的 RGB 滤光片响应不是标准 sRGB/Rec.709，直接输出的颜色会偏；CCM 在 RGB 域用 3×3 矩阵把 sensor RGB 颜色空间转换到目标颜色空间，并按光源选择/插值对应矩阵。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"ccm_calib": {
+  "control": {"enable": 1, "wbgain_tolerance": 0.1, "gain_tolerance": 0.2},
+  "lumaCCM": {"rgb2y_para": [38, 75, 15], "low_bound_pos_bit": 8, ...},
+  "TuningPara": {
+    "damp_enable": 1,
+    "illu_estim": {"interp_enable": ..., "default_illu": ..., "weightRB": ..., "prob_limit": ..., "frame_no": ...},
+    "aCcmCof": [
+      {"name": "A", "awbGain": [1.33736, 3.25126], "minDist": 0.05,
+       "matrixUsed": ["A_100", "A_74"], "gain_sat_curve": {"gains": [1,4,8,16], "sat": [100,100,90,50]}},
+      ... 共 7 组光源系数
+    ],
+    "matrixAll": [
+      {"name": "A_100", "illumination": "A", "saturation": 100,
+       "ccMatrix": [1.59955, -0.239432, -0.360121,
+                    -0.5704, 1.7628, -0.192334,
+                    -0.0647613, -1.17086, 2.23562],
+       "ccOffsets": [0, 0, 0]},
+      ... 共 14 个矩阵
+    ]
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<ul>
+<li>AWB 给出当前光源/白点，<code>aCcmCof</code> 按 AWB 增益和距离选择/插值 <code>matrixAll</code> 中的矩阵；</li>
+<li><code>ccMatrix</code> 对 RGB 做线性组合，<code>ccOffsets</code> 做偏移补偿；当前例子的 A_100 矩阵把 sensor RGB 映射到目标颜色空间；</li>
+<li><code>gain_sat_curve</code> 在高增益/高 ISO 下降低饱和度，避免颜色噪声被放大；</li>
+<li><code>lumaCCM</code> 是亮度相关约束，防止颜色校正破坏亮度/对比；<code>control.enable</code> 是总开关。</li>
+</ul>
+<p><b>最终结果：</b>校正后的 RGB 颜色更接近目标标准，白平衡后肤色/色块更自然；关闭 CCM 会看到色偏变化。<code>ccm_calib</code> 是颜色标定 + 策略插值，不是 Sensor 原始 RAW 校正。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-ccm</code>（关闭 CCM 对比 chroma_cast）。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="gamma">
+<h2>15. DeGamma / Gamma：色调曲线</h2>
+<div class="badges"><span class="badge tune">1D LUT/曲线</span><span class="badge">域：RGB / 色调</span><span class="badge">模块：adegamma_calib, agamma_calib_v11</span></div>
+<h3>解决什么问题</h3>
+<p>ISP 内部计算通常在线性光或较高位宽域进行，而显示/人眼需要非线性感知编码；Gamma 曲线把线性光映射成显示/编码可用的非线性色调，决定画面亮度分布、对比和暗部/高光观感。DeGamma 是反向/前级线性化曲线（按系统设计）。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"adegamma_calib": {
+  "DegammaTuningPara": {
+    "degamma_en": 0,
+    "X_axis": [0,0,..., 共 17 点],
+    "curve_R": [0,...17], "curve_G": [0,...17], "curve_B": [0,...17]
+  }
+},
+"agamma_calib_v11": {
+  "GammaTuningPara": {
+    "Gamma_en": 1,
+    "Gamma_out_offset": 0,
+    "Gamma_curve": [0, 93, 128, 154, 175, 194, 211, 226, 240, 266, 289, 310,
+                    329, 365, 396, 425, 451, 499, 543, 582, 618, 684, 744, 798,
+                    848, 938, 1019, 1093, 1161, 1285, 1396, 1498, 1592, 1761,
+                    1914, 2052, 2181, 2414, 2622, 2813, 2989, 3153, 3308, 3454,
+                    3593, 3727, 3854, 3977, 4095]
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<p>当前 <code>agamma_calib_v11.Gamma_en=1</code>，硬件按 49 个控制点做插值得到 1D LUT，把输入值映射到 0–4095 输出（输出位宽 12bit）。它让中高输入段的输出变化更快/更符合显示响应，最终决定画面的对比、亮度和暗部层次。当前 <code>adegamma_calib.degamma_en=0</code>，所以 DeGamma 不参与；若启用则用 17 点 X/R/G/B 曲线做前级线性化。实验关闭 Gamma 后画面整体变暗、暗部压死。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-gamma</code>。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="lut3d">
+<h2>16. 3D LUT：lut3d_calib（RGB 三通道颜色查找表）</h2>
+<div class="badges"><span class="badge tune">3D LUT</span><span class="badge off">当前关闭</span><span class="badge">域：RGB（Gamma/GOC 后）</span></div>
+<h3>解决什么问题</h3>
+<p>1D Gamma 只能逐通道调亮度曲线，不能处理跨通道颜色耦合；3D LUT 用 RGB 三通道联合查找表实现更灵活的颜色映射、风格化调色或局部颜色修正。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"lut3d_calib": {
+  "common": {"enable": 0, "gain_tolerance": 0.1},
+  "ALut3D": {
+    "damp_en": 1,
+    "lutAll": [
+      {
+        "name": "Normal",
+        "awbGain": [...],
+        "gain_alpha": {"gain": [...], "alpha": [...]},
+        "Table": {
+          "look_up_table_r": [729 个值],
+          "look_up_table_g": [729 个值],
+          "look_up_table_b": [729 个值]
+        }
+      }
+    ],
+    "lutAll_len": 1
+  }
+}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<p>3D LUT 的 729 = 9×9×9 个 RGB 格点，R/G/B 各存对应输出；硬件对输入 RGB 做三线性插值得到输出颜色。<code>gain_tolerance</code>/<code>damp_en</code> 控制增益切换平滑。当前 <code>enable=0</code>，所以 3D LUT 未参与处理；实验里把 <code>enable</code> 从 0 改 1 后图像亮度分布、HF、暗部都有变化，说明表已经在 IQ 里配置好，只是默认没开。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-lut3d</code>。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="cproc">
+<h2>17. CPROC / IE / CPSL / colorAsGrey</h2>
+<div class="badges"><span class="badge tune">颜色后处理/系统辅助</span><span class="badge">域：RGB 后处理 / 3A 辅助</span></div>
+<h3>解决什么问题</h3>
+<p>CPROC 在 RGB 域做亮度/对比度/饱和度/色调微调；IE 是图像增强类模块；colorAsGrey 可强制灰度输出；CPSL 是补光灯（Compensation Light）控制，不是图像颜色处理模块。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"cproc": {"param": {"enable": 1, "brightness": 128, "contrast": 128,
+                     "saturation": 128, "hue": 128}},
+"ie": {"param": {"enable": 0, "mode": 0}},
+"cpsl": {"param": {"enable": 1, "mode": "RK_AIQ_OP_MODE_AUTO",
+                   "force_gray": 1, "light_src": "LED",
+                   "auto_adjust_sens": 50, "auto_on2off_th": 3000,
+                   "auto_off2on_th": 100, "auto_sw_interval": 0,
+                   "manual_on": 0, "manual_strength": 100}},
+"colorAsGrey": {"param": {"enable": 0, "skip_frame": 10}}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<ul>
+<li><code>cproc</code> 当前开启，四项都是 128（中性默认值）：对 RGB 做亮度/对比/饱和度/色调偏移；</li>
+<li><code>ie</code> 当前关闭（<code>enable=0</code>）；</li>
+<li><code>cpsl</code>：补光灯（LED/IR/MIX）控制配置，自动/手动控制补光灯开关与强度，并定义开灯时是否 <code>force_gray=1</code> 强制灰度、自动切换灵敏度/阈值/间隔；当前 JSON 配了 <code>enable=1, light_src=LED, force_gray=1</code>，实际是否触发取决于系统是否连接并启用了补光灯设备；</li>
+<li><code>colorAsGrey</code> 当前关闭，打开会每 <code>skip_frame</code> 间隔后输出灰度。</li>
+</ul>
+<p>这些模块通常位于 Gamma/3D LUT 之后到色彩空间转换之前，用于最终观感微调；不应该用来掩盖前端曝光/白平衡/校准错误。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="csm">
+<h2>18. CSM / CGC：RGB→YUV、范围与色域处理</h2>
+<div class="badges"><span class="badge tune">色彩空间/输出范围</span><span class="badge">域：RGB → YUV</span><span class="badge">模块：csm, cgc</span></div>
+<h3>解决什么问题</h3>
+<p>ISP 后面要输出 NV12/YUV 给显示/编码，需要把 RGB 按标准矩阵转换成 YCbCr，并处理全范围/限制范围、色域/亮度限制。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"csm": {"TuningPara": {
+  "op_mode": "RK_AIQ_OP_MODE_AUTO", "full_range": 1,
+  "y_offset": 0, "c_offset": 0,
+  "coeff": [0.299, 0.587, 0.114,
+            -0.169, -0.331, 0.5,
+            0.5, -0.419, -0.081]
+}},
+"cgc": {"TuningPara": {
+  "op_mode": "RK_AIQ_OP_MODE_AUTO",
+  "cgc_ratio_en": 0, "cgc_yuv_limit": 0
+}}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<ul>
+<li><code>csm.coeff</code> 是 RGB→YCbCr 的 3×3 系数，当前数值是 BT.601 标准系数（0.299/0.587/0.114 为 Y 行）；<code>full_range=1</code> 表示全范围输出；<code>y_offset/c_offset</code> 是偏移；</li>
+<li><code>cgc</code> 负责颜色/色域及 YUV 限制，当前 <code>cgc_ratio_en=0</code>、<code>cgc_yuv_limit=0</code>，即未启用限制/压缩；</li>
+<li>输出 NV12 的 Y/U/V 数值范围与矩阵由这两个模块决定；我们的实验改过 CSM full_range，当前场景变化很小，说明场景对范围差异不敏感。</li>
+</ul>
+<p class="small">已有实验：<code>EXP-20261214-imx415-csm</code>、<code>EXP-20261214-imx415-cgc</code>。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="yuv-nr">
+<h2>19. YNR / CNR / Sharp：YUV 域细节与降噪</h2>
+<div class="badges"><span class="badge tune">调优参数（按 ISO 分档）</span><span class="badge">域：YUV</span><span class="badge">模块：ynr_v3, cnr_v2, sharp_v4</span></div>
+<h3>解决什么问题</h3>
+<p>转到 YUV 后，亮度 Y 和色度 Cb/Cr 分开处理：YNR 降亮度噪声但保留纹理；CNR 降彩色噪点/色块但避免色彩溢出；Sharp 增强亮度和边缘细节，但过强会产生白边/噪声放大。</p>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>// 三个模块结构相同：TuningPara.enable + TuningPara.Setting[2] (LSNR/HSNR × Tuning_ISO[13])
+// ynr_v3 Tuning_ISO[0] iso=50 典型字段
+{"iso": 50, "ynr_bft3x3_bypass": 0, "ynr_lbft5x5_bypass": 0,
+ "ynr_lgft3x3_bypass": 0, "ynr_flt1x1_bypass": 0, "ynr_sft5x5_bypass": 0,
+ "ynr_global_gain_alpha": 0, "ynr_global_gain": 1, "ynr_adjust_thresh": 1,
+ "ynr_adjust_scale": 1, "lumaPara": {"lo_lumaPoint": [0,32,64,128,192,256],
+ "lo_ratio": [1,1,1,1,1,1], "hi_lumaPoint": [...], "hi_ratio": [...]},
+ "low_bf1": 0.5, "low_bf2": 0.5, "low_thred_adj": 0.5, "low_peak_supress": 0.5,
+ "low_edge_adj_thresh": 7, ..., "high_weight": 0.78, "hi_edge_thed": 100, ...}
+
+// cnr_v2 Tuning_ISO[0] iso=50 典型字段；另有 TuningPara.Kernel_Coeff.kernel_5x5
+{"iso": 50, "hf_bypass": 0, "lf_bypass": 0, "global_gain": 1,
+ "color_sat_adj": 40, "hf_denoise_strength": 8, "hf_color_sat": 1.5,
+ "lf_denoise_strength": 8, "lf_color_sat": 4, "lf_denoise_alpha": 0.8, ...}
+
+// sharp_v4 Tuning_ISO[0] iso=50 典型字段
+{"iso": 50, "pbf_gain": 0.8, "pbf_ratio": 0, "pbf_add": 1,
+ "gaus_ratio": 0, "sharp_ratio": 15, "bf_gain": 2, "bf_ratio": 1,
+ "bf_add": 32, "luma_para": [...], "kernel_para": [...], ...}</code></pre>
+<h3>怎么生效 / 最终结果</h3>
+<ul>
+<li><code>ynr_v3</code>：<code>lumaPara</code> 定义低/高亮度区的降噪比例；<code>low_*</code>/<code>high_*</code> 控制不同亮度范围滤波权重/阈值；<code>ynr_bft3x3_bypass</code> 等 bypass 位选择不同滤波器是否启用；ISO 越高，参数表中降噪强度相应变化；</li>
+<li><code>cnr_v2</code>：<code>Kernel_Coeff.kernel_5x5</code> 是空间核；<code>hf_*/lf_*</code> 是高频/低频色度降噪强度与饱和度、权重；ISO 分档；</li>
+<li><code>sharp_v4</code>：<code>pbf_gain/pbf_ratio/gaus_ratio/sharp_ratio/bf_gain/bf_ratio</code> 等控制预滤波、锐化比例、增益和核参数；按 ISO 分档。</li>
+</ul>
+<p><b>最终结果：</b>直接决定输出画面纹理、颗粒、彩噪、边缘锐度。正常光照固定场景里，YNR/CNR 单个关闭变化小；Sharp 关闭 HF 下降约 29–44%；低光高增益下差异会更明显。</p>
+<p class="small">已有实验：<code>EXP-20261214-imx415-ynr</code>、<code>EXP-20261214-imx415-cnr</code>、<code>EXP-20261214-imx415-sharp</code>、<code>EXP-20261214-imx415-sharp-nr</code>（固定场景重跑）。</p>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<section class="node" id="aux">
+<h2>20. ALDCH / AF / gain_v2 及其他辅助项</h2>
+<div class="badges"><span class="badge off">当前禁用/缺硬件</span><span class="badge">系统/几何/3A 辅助</span></div>
+<h3>JSON 里实际长什么样</h3>
+<pre><code>"aldch": {"param": {
+  "ldch_en": 0, "meshfile": "LDCH_mesh_3840_2160_imx415_4IR",
+  "correct_level": 251, "correct_level_max": 251,
+  "light_center": [1956.390912, 1140.63552],
+  "coefficient": [-2819.40724938216, 3.16126581792e-05, 6.88410142e-08, -1.30686e-11]
+}},
+"afec": {"param": {"fec_en": 0, "meshfile": "", "correct_level": 255,
+                    "light_center": [0,0], "coefficient": [0,0,0,0]}},
+"gain_v2": {"Version": "V2", "TuningPara": {
+  "hdrgain_ctrl_enable": 1,
+  "Setting": [{"SNR_Mode": "LSNR", "Sensor_Mode": "lcg",
+    "Tuning_ISO": [{"iso": 0, "hdr_gain_scale_s": 0, "hdr_gain_scale_m": 0}]}]
+}},
+"sys_static_cfg": {"algoSwitch": {"enable": 0, "disable_algos": ["DISABLE_AF"], "disable_algos_len": 1}}</code></pre>
+<h3>各自作用 / 当前状态</h3>
+<ul>
+<li><code>aldch</code>：镜头畸变校正（LDCH），当前 <code>ldch_en=0</code> 未启用；有 mesh 名和镜头中心/畸变系数。</li>
+<li><code>afec</code>：鱼眼镜头畸变校正（FEC，Fisheye Correction），字段 <code>fec_en</code>、<code>meshfile</code>、<code>correct_level</code>、<code>light_center</code>、<code>coefficient</code>（鱼眼镜头畸变系数）；当前 <code>fec_en=0</code> 未启用。</li>
+<li><code>af_v30</code>：自动对焦配置（窗口、对比度 AF/视频 AF 阈值、VCM 配置等）；但系统 <code>sys_static_cfg.algoSwitch.disable_algos</code> 明确包含 <code>DISABLE_AF</code>，且当前模组没有可控 VCM，所以 AF 不生效，不能做 AF 实验。</li>
+<li><code>gain_v2</code>：HDR 帧增益控制配置，当前仅 1 档 ISO 0，<code>hdr_gain_scale_s/m</code> 均为 0；用于多曝光 HDR 的帧间增益缩放，不是颜色 LUT。</li>
+</ul>
+<a class="back" href="#toc">↑ 返回目录</a>
+</section>
+
+<h2 id="summary">全链路结果与实验索引</h2>
+<p>把以上模块穿起来，一帧图像在当前板子上的实际数据流是：</p>
+<pre><code>Sensor RAW (3840x2160)
+  └─ sensor_calib: AE 决定曝光/增益；Gain2Reg/Time2Reg 写 sensor
+  └─ BLC 减黑电平 → DPCC 修坏点 → LSC 空间增益校正 → GIC(Gr/Gb，当前关)
+  └─ AWB 全局 R/B 增益 → [HDR Merge] → DRC(当前关) → Dehaze/Enhance
+  └─ [CAC，缺 PSF] → Bayer 2DNR → Bayer 3DNR → Demosaic
+  └─ CCM 颜色矩阵 → DeGamma(关) → Gamma(开) → 3D LUT(当前关)
+  └─ CPROC/CPSL/IE → CSM(RGB→YUV) → YNR → CNR → Sharp → CGC(关)
+  └─ Scaler / 输出 NV12 1920x1080
+  └─ 统计信息回到 /dev/video78 → RKAIQ 计算下一帧参数 → /dev/video79
+</code></pre>
+<table>
+<tr><th>阶段</th><th>模块</th><th>当前状态</th><th>主要作用</th><th>关联实验</th></tr>
+<tr><td>Sensor/3A</td><td>sensor_calib, ae_calib, wb_v21</td><td>开启</td><td>曝光、增益、白平衡闭环</td><td>ae, awb</td></tr>
+<tr><td>RAW 标定</td><td>ablc, adpcc, lsc, gic, cac</td><td>gic/cac 关；其余开</td><td>黑电平/坏点/阴影/绿失衡/色差</td><td>blc, dpcc, lsc, gic</td></tr>
+<tr><td>RAW 动态范围</td><td>amerge, adrc, adehaze</td><td>drc 关；dehaze 开（仅增强）</td><td>HDR 融合/压缩/局部对比</td><td>drc, dehaze</td></tr>
+<tr><td>RAW→RGB</td><td>bayer2dnr, bayertnr, debayer</td><td>开启（3dnr 2 档）</td><td>RAW 空域/时域降噪、去马赛克</td><td>bayernr, bayer3dnr, demosaic</td></tr>
+<tr><td>颜色/色调</td><td>ccm, adegamma, agamma, lut3d, cproc</td><td>ccm/gamma/cproc 开；lut3d/degamma 关</td><td>颜色矩阵、Gamma、3D LUT、后处理</td><td>ccm, gamma, lut3d</td></tr>
+<tr><td>转换/输出</td><td>csm, cgc</td><td>csm 开（full_range=1），cgc 关</td><td>RGB→YUV、范围/色域</td><td>csm, cgc</td></tr>
+<tr><td>YUV 细节</td><td>ynr, cnr, sharp</td><td>开启</td><td>亮度/色度降噪、锐化</td><td>ynr, cnr, sharp, sharp-nr</td></tr>
+<tr><td>几何/辅助</td><td>aldch, afec, af_v30, gain_v2</td><td>禁用/无 VCM</td><td>畸变校正、对焦、HDR 增益</td><td>—</td></tr>
+</table>
+
+<div class="ok">
+<b>核心结论：</b>当前 JSON 里真正“决策画质”的内容可以分成四层：<br>
+1) <b>标定数据</b>（sensor_calib、BLC、DPC、LSC、GIC、CCM、AWB 光源表）解决硬件/镜头/颜色的固定偏差；<br>
+2) <b>场景与 ISO 分档表</b>（normal/hdr × day、LSNR/HSNR × ISO 50–204800）解决不同增益和场景下的噪声/锐度权衡；<br>
+3) <b>算法参数/曲线</b>（NR/Sharp/DRC/DeHaze/Demosaic/Gamma/3D LUT/CPROC/CSM）决定画质风格和动态范围；<br>
+4) <b>模块开关与 3A 策略</b>决定这些模块是否生效以及每帧如何随画面变化。<br>
+最终输出是 NV12 1920×1080 的 YUV 帧，所有节点按流水线顺序串起来；这个页面只解释现有 IQ，真正改参数的时候再用官方 tuning tool 或 <code>board-exp</code> 做前后对比实验。
+</div>
+<p class="small">数据来源：当前板端 <code>imx415_CMK-OT2022-PX1_IR0147-50IRC-8M-F20.json</code>（main_scene normal / sub_scene day）；流水线节点与实验结果见同项目的 <code>experiments/report.html</code>。</p>
+</div>
+</body>
+</html>

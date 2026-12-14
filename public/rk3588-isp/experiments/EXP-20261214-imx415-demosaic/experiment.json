@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "experiment_id": "EXP-20261214-imx415-demosaic",
+  "title": "imx415 Demosaic 去马赛克对比",
+  "question": "细棋盘格下关闭 debayer 色度滤波/色度降噪后，伪彩/摩尔纹/高频色度如何变化？",
+  "hypothesis": "关闭色度滤波或色度降噪后，棋盘格伪彩/高频色度上升",
+  "owner": "jiaqishi",
+  "created_at": "2026-12-14T20:20:58+08:00",
+  "board_default": "rk3588-atk",
+  "platform": "RK3588 / Buildroot 2024.02 / 6.1.141",
+  "sensor": "imx415",
+  "module": "CMK-OT2022-PX1",
+  "lens": "IR0147-50IRC-8M-F20",
+  "csi_port": "CSI2",
+  "iq_file": "/etc/iqfiles/imx415_CMK-OT2022-PX1_IR0147-50IRC-8M-F20.json",
+  "pipeline": {
+    "media": "/dev/media7",
+    "sensor_entity": "m03_b_imx415 2-001a",
+    "dphy": "dphy0",
+    "csi": "csi2",
+    "cif": "cif1",
+    "isp_vir": "rkisp1-vir1",
+    "video": "/dev/video71",
+    "video_self": "/dev/video72",
+    "video_stats": "/dev/video78",
+    "video_params": "/dev/video79",
+    "topo_id": "media7-imx415-2-001a-dphy0-csi2-cif1-rkisp1-vir1-video71",
+    "topo_short": "imx415-2-001a-dphy0-csi2-cif1-rkisp1-vir1-video71"
+  },
+  "variables": [
+    "debayer.param.debayer_filter_c_en",
+    "debayer.param.debayer_cnr_strength"
+  ],
+  "controls": [
+    "光照",
+    "色温",
+    "距离",
+    "帧率",
+    "分辨率",
+    "曝光/增益策略",
+    "IQ 其他模块"
+  ],
+  "success_criteria": [
+    "HF_chroma 可量化变化",
+    "IQ 恢复 sha256 一致"
+  ],
+  "prerequisites": [],
+  "project": "isp",
+  "root": "experiments",
+  "scene": "手机全屏黑白棋盘格，固定机位",
+  "pipeline_stage": "RAW → RGB 转换",
+  "target_node": "Demosaic 去马赛克",
+  "node_key": "debayer",
+  "iq_modules": [
+    "debayer"
+  ],
+  "notes": ""
+}

@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RK3588 ISP 两条通路：像素数据通路与控制通路</title>
+<style>
+:root{
+  --bg:#f5f7fa;--panel:#fff;--ink:#16212c;--muted:#5b6b7b;--line:#dbe3eb;
+  --pixel:#1f6feb;--pixel-soft:#e9f2ff;--control:#9a4ec2;--control-soft:#f6ecfc;
+  --calib:#0b7a75;--calib-soft:#e6f7f5;--ok:#1f8a5b;--off:#6b7280;--warn:#c26a00;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1500px;margin:0 auto;padding:22px 18px 60px}
+h1{font-size:24px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+button,select{font:inherit;border:1px solid #cbd5e1;background:#fff;color:#1d2935;padding:6px 11px;border-radius:7px;cursor:pointer}
+button:hover{border-color:#8fb3e8;background:#f4f8ff}
+button.active{background:var(--pixel);border-color:var(--pixel);color:#fff}
+button.mode-control.active{background:var(--control);border-color:var(--control)}
+button.mode-both.active{background:#3d5a80;border-color:#3d5a80}
+button:disabled{opacity:.45;cursor:not-allowed}
+label.chk{display:flex;align-items:center;gap:5px;font-size:13px;color:#334}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+.canvas-card,.info-card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.canvas-card{padding:10px;overflow:auto}
+svg{display:block;width:100%;min-width:1180px;height:auto}
+.info-card{padding:14px 16px;position:sticky;top:12px}
+.info-card h2{font-size:17px;margin:0 0 4px}
+.info-card .meta{color:var(--muted);font-size:12.5px;margin-bottom:8px}
+.info-card .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;margin-right:5px;background:#eef2f6}
+.info-card .badge.on{background:#e8f7ee;color:#16613f}
+.info-card .badge.off{background:#eef1f4;color:#4b5563}
+.info-card .badge.warn{background:#fff3df;color:#9a5400}
+.info-card .badge.calib{background:#e6f7f5;color:#0b6a65}
+.info-card h3{font-size:13px;margin:11px 0 3px;color:#24507a}
+.info-card p{margin:2px 0 4px;font-size:13px}
+.info-card pre{background:#0f1720;color:#e6edf3;padding:8px 10px;border-radius:7px;font:11.5px/1.55 var(--mono);overflow:auto;max-height:180px;white-space:pre-wrap;margin:4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin:4px 0 4px;padding:0 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.node{cursor:pointer}
+.node rect{stroke-width:1.5;transition:filter .15s,stroke-width .15s}
+.node:hover rect{filter:brightness(.97)}
+.node.active rect{stroke-width:3;filter:drop-shadow(0 0 6px rgba(31,111,235,.45))}
+.node.control.active rect{filter:drop-shadow(0 0 6px rgba(154,78,194,.45))}
+.node.calib-target rect{stroke:#0b7a75!important;stroke-width:3}
+.node.dim{opacity:.38}
+.node text{pointer-events:none;user-select:none}
+.node .nt{font-weight:700;font-size:13px;fill:#17212b}
+.node .ns{font-size:10.5px;fill:#5c6b7a}
+.node .nnum{font-size:10px;fill:#fff;font-weight:700}
+.node .nstatus{font-size:10px;font-weight:700}
+.edge{fill:none;stroke:#94a3b8;stroke-width:2}
+.edge.pixel-edge{stroke:#8fb3e8}
+.edge.control-edge{stroke:#b88bd4;stroke-dasharray:7 6}
+.edge.flowing{stroke-dasharray:9 7;animation:dashmove .8s linear infinite}
+.edge.done{stroke:#6aa7f5}
+.edge.control-edge.done{stroke:#a05cc8}
+@keyframes dashmove{to{stroke-dashoffset:-32}}
+.edge-label{font-size:11px;fill:#5c6b7a}
+.band-label{font-size:14px;font-weight:700}
+.flow-overlay{pointer-events:none}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}.info-card{position:static}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>RK3588 ISP 两条通路</h1>
+<p class="sub">像素数据通路（蓝色）：一帧图像真正流过的 ISP 硬件节点；控制/配置通路（紫色）：IQ JSON、3A 算法、/dev/video78 与 /dev/video79 如何让这些节点每帧拿到参数。点击任意节点查看实际字段和生效方式。</p>
+
+<div class="toolbar">
+  <button id="btn-play" class="active">▶ 播放</button>
+  <button id="btn-pause">⏸ 暂停</button>
+  <button id="btn-step">单步 →</button>
+  <button id="btn-reset">重置</button>
+  <button id="btn-pixel" class="active">只看像素通路</button>
+  <button id="btn-control" class="mode-control">只看控制通路</button>
+  <button id="btn-both" class="mode-both">两条一起</button>
+  <select id="speed">
+    <option value="1800">速度：慢</option>
+    <option value="1150" selected>速度：中</option>
+    <option value="650">速度：快</option>
+  </select>
+  <label class="chk"><input type="checkbox" id="chk-calib"> 高亮标定数据注入</label>
+</div>
+
+<div class="legend">
+  <span><i style="background:#1f8a5b"></i>开 / 生效</span>
+  <span><i style="background:#6b7280"></i>关 / 未启用</span>
+  <span><i style="background:#c26a00"></i>部分生效 / 缺条件</span>
+  <span><i style="background:#0b7a75"></i>使用标定数据 / 标定配置</span>
+  <span>— 箭头虚线滚动 = 当前播放通路</span>
+</div>
+
+<div class="layout">
+  <div class="canvas-card">
+    <svg id="diagram" viewBox="0 0 1600 930" role="img" aria-label="RK3588 ISP 像素数据通路与控制通路流程图"></svg>
+  </div>
+  <aside class="info-card" id="info">
+    <h2>点击节点查看详情</h2>
+    <div class="meta">流程图中的节点可点击；播放时会自动更新这里。</div>
+    <p>先看两条通路的关系：</p>
+    <p><b style="color:#1f6feb">像素通路</b>：Sensor RAW → BLC → DPCC → LSC → GIC → AWB gain → HDR Merge → DRC/LTM → Dehaze → CAC → Bayer 2DNR → Bayer 3DNR → Demosaic → CCM → DeGamma/Gamma → 3D LUT → CPROC/IE → CSM → YNR → CNR → Sharp → CGC → Scaler/输出。</p>
+    <p><b style="color:#9a4ec2">控制通路</b>：<code>rkaiq_3A_server</code> 加载 IQ JSON，读取 <code>/dev/video78</code> 的统计，运行 AE/AWB/AF，按场景/ISO/光源选表，把 ISP 参数写入 <code>/dev/video79</code>、把曝光/增益经 I2C 写给 sensor。</p>
+  </aside>
+</div>
+</div>
+
+<script>
+const STATUS = {
+  on:  {short:"开", color:"#1f8a5b", bg:"#e8f7ee"},
+  off: {short:"关", color:"#6b7280", bg:"#eef1f4"},
+  warn:{short:"部分", color:"#c26a00", bg:"#fff3df"},
+  miss:{short:"缺", color:"#c26a00", bg:"#fff3df"},
+  cfg: {short:"配置", color:"#0b7a75", bg:"#e6f7f5"}
+};
+
+const pixelNodes = [
+  {id:"blc", num:1, title:"BLC 黑电平", sub:"ablc_calib", status:"on", calib:true,
+   what:"减去 sensor 暗电流/黑电平偏置，把 RAW 暗部拉回线性零点。",
+   params:"enable=1；BLC_Data 按 ISO 50…204800 给 R/Gr/Gb/B：当前约 200，高 ISO 升到 209。",
+   how:"按当前 ISO 取四通道黑电平，逐像素从 RAW 减去。",
+   result:"暗部接近 0，不发灰；关闭后 dark_Ymean 28.37 → 53.54，Y_p1 22 → 49。"},
+  {id:"dpcc", num:2, title:"DPCC 坏点", sub:"adpcc_calib", status:"on", calib:true,
+   what:"检测并修正 hot pixel / dead pixel，避免 Demosaic/Sharp 后变成亮斑、暗点或彩边。",
+   params:"Enable=1；Fast_Mode 按 ISO 给 Single/Double/Triple_level；Expert_Mode 启用多组检测阈值；Sensor_dpcc_auto_en=0。",
+   how:"按 ISO 选坏点检测等级，在 RAW 域用邻域像素替换缺陷点。",
+   result:"减少单点坏点和坏点造成的彩色伪影；当前场景变化较小。"},
+  {id:"lsc", num:3, title:"LSC 镜头阴影", sub:"lsc_v2", status:"on", calib:true,
+   what:"校正镜头造成的亮度 shading 和颜色 shading，使中心/四角响应一致。",
+   params:"16 组表：A/CWF/D50/D65/D75/HZ/TL84 的 100/70 渐晕档 + GRAY_0；每表 R/Gr/Gb/B 各 289 个 uCoeff；3840×2160，16×16 网格。",
+   how:"按光源/渐晕档选表，按空间网格对四个 RAW 通道乘增益并插值。",
+   result:"四角不再变暗/偏色；关闭后 corner_Y_ratio 和角落色差变化明显。"},
+  {id:"gic", num:4, title:"GIC 绿失衡", sub:"agic_calib_v21", status:"off", calib:true,
+   what:"校正 Gr/Gb 两路绿色响应差异，减少绿色/品红纹理和暗部绿失衡。",
+   params:"enable=0（当前关闭）；GicData 按 13 个 ISO 给 min_busy_thre / min_grad_thr / gb_thre / maxCorV / globalStrength 等。",
+   how:"满足阈值和梯度条件时才对 Gr/Gb 差异做修正。",
+   result:"当前 IQ 默认不参与；打开实验在当前桌面场景变化小。"},
+  {id:"awb", num:5, title:"AWB gain", sub:"wb_v21 → ISP", status:"on", calib:true,
+   what:"把 AWB 算法算出的全局 R/B 增益作用到 RAW，让中性物体保持中性。",
+   params:"wb_v21.lightSources 有 7 个光源，如 A standardGainValue=[1.33574,1,1,3.23439]，D65=[2.32272,1,1,1.76158]；limitRange 3…230。",
+   how:"3A 服务器根据 RAWAWB 统计判断光源、平滑/限幅后把 R/B 增益经 /dev/video79 写入 ISP 的 AWB gain 模块。",
+   result:"修正光源色温导致的整体偏黄/偏蓝；手动 unity gain 实验可看到明显色偏。"},
+  {id:"hdr", num:6, title:"HDR Merge", sub:"amerge_calib_v11", status:"warn",
+   what:"多曝光 RAW 帧在线性域按权重融合，扩展动态范围。",
+   params:"BaseFrm=BASEFRAME_LONG；LongFrmModeData/ShortFrmModeData 含 OECurve、MDCurve 和阻尼 0.3；当前 normal/hdr 两套场景都在 JSON 中。",
+   how:"长帧基准，短帧按曝光相关 OE 曲线和运动差异 MD 曲线决定融合权重。",
+   result:"高光和暗部同时保留；但当前板端 imx415 没有可用的 HDR/DOL 模式控制，暂时不能做真实多帧实验。"},
+  {id:"drc", num:7, title:"DRC/LTM", sub:"adrc_calib_v11", status:"off",
+   what:"动态范围压缩/局部色调映射，提暗部、压高光、保持局部对比。",
+   params:"Enable=0（当前关闭）；DrcGain 13 档默认 1；LocalSetting、CompressSetting、Scale_y 17 点、Edge_Weit、damp=0.9。",
+   how:"全局压缩 + 局部映射，带阻尼防止帧间亮度呼吸；DrcGain 控制压缩强度。",
+   result:"强逆光下打开并设 DrcGain=2：暗部亮度提升、高光压缩、对比度变化明显。"},
+  {id:"dehaze", num:8, title:"Dehaze", sub:"adehaze_calib_v11", status:"warn",
+   what:"去雾与局部对比增强，提高通透度。",
+   params:"Enable=1；dehaze_setting.en=0（去雾核心未开），enhance_setting.en=1（局部增强开），enhance_curve 17 点。",
+   how:"按环境亮度查增强曲线和 enhance_value/enhance_chroma；总 Enable 同时控制去雾和增强。",
+   result:"当前主要在做局部对比增强；关闭后 HF 与暗部亮度有变化。"},
+  {id:"cac", num:9, title:"CAC 色差", sub:"cac_v10 / cac_v03", status:"miss",
+   what:"用镜头 PSF 标定校正横向色差/边缘彩边。",
+   params:"enable=0；psf_path=/etc/iqfiles/cac_map_42x24x34.bin；SettingByIso 14 档；该 PSF 文件在板子上不存在。",
+   how:"若启用，按 ISO 和空间位置做色差校正；需要外置 PSF 标定文件。",
+   result:"当前无法生效；这是 CAC 节点实验未能进行的原因。"},
+  {id:"bay2d", num:10, title:"Bayer 2DNR", sub:"bayer2dnr_v2", status:"on",
+   what:"Demosaic 前在 RAW 域做空域保边降噪，避免单通道噪声变成彩色噪声。",
+   params:"enable=1；Setting[2] 为 LSNR/lcg 与 HSNR/hcg；各 13 个 ISO；ISO50 示例 filter_strength=0.2、edgesofts=1、ratio=0.01、weight=0.49、diff_thld=1024。",
+   how:"按 ISO 插值强度与边缘阈值，对 Bayer 各通道保边降噪。",
+   result:"降低 RAW 噪声同时保留边缘；正常光照下开关差异小。"},
+  {id:"bay3d", num:11, title:"Bayer 3DNR", sub:"bayertnr_v2", status:"on",
+   what:"RAW 域时域递归降噪，利用帧间相关性让静止区域更干净。",
+   params:"enable=1；Setting[2] × 13 ISO；ISO50 示例 lo/hi_filter_strength=1.8、lo_enable/hi_enable=1、lo_med_en 等开关及运动阈值。",
+   how:"按亮度低/高区域和运动差异阈值控制时域滤波权重，运动区降权防拖尾。",
+   result:"关闭实验里 HF +110%、flat_Ystd +241%，时域降噪作用非常明显。"},
+  {id:"demosaic", num:12, title:"Demosaic", sub:"debayer", status:"on",
+   what:"把 Bayer CFA 插值重建为完整 RGB；当前 imx415 是 GBRG 排列。",
+   params:"debayer_en=1；filter1=[2,-6,0,6,-2]，filter2=[2,-4,4,-4,2]；thed0=3，thed1=6；debayer_cnr_strength=5；array 按 ISO 给 sharp_strength=4、hf_offset=1。",
+   how:"按 media bus format 给出的 GBRG 相位判断邻域颜色，做方向自适应插值和色度滤波。",
+   result:"决定纹理、zipper 伪影、伪彩；关闭色度滤波/降低 CNR 后 HF_chroma 与色噪上升。"},
+  {id:"ccm", num:13, title:"CCM 颜色矩阵", sub:"ccm_calib", status:"on", calib:true,
+   what:"按光源选择和插值 3×3 颜色校正矩阵，把 sensor RGB 映射到目标颜色空间。",
+   params:"matrixAll 14 个矩阵；aCcmCof 7 组光源插值；A_100 矩阵如 [1.59955,-0.239432,-0.360121; -0.5704,1.7628,-0.192334; -0.0647613,-1.17086,2.23562]；gain_sat_curve 高增益降饱和。",
+   how:"用 AWB 的光源/白点估计选择/插值矩阵，对 RGB 做矩阵乘+偏移。",
+   result:"校色后的颜色更接近目标；关闭 CCM 后 chroma_cast/色偏变化明显。"},
+  {id:"gamma", num:14, title:"DeGamma / Gamma", sub:"adegamma_calib / agamma_calib_v11", status:"on",
+   what:"1D 色调曲线：把线性光/内部数据映射到显示/编码的非线性范围。",
+   params:"degamma_en=0（17 点曲线未用）；Gamma_en=1；Gamma_curve 49 个点，0…4095（如 [0,93,128,154,…,3977,4095]）。",
+   how:"硬件按 49 个控制点插值得到 1D LUT，逐通道做色调映射。",
+   result:"决定亮度分布和对比；关闭 Gamma 后 Ymean −53%、暗部压死。"},
+  {id:"lut3d", num:15, title:"3D LUT", sub:"lut3d_calib", status:"off",
+   what:"RGB 三通道联合查找表，做颜色风格/局部颜色映射。",
+   params:"common.enable=0；lutAll[0].name=Normal；Table 中 R/G/B 各 729 个值，即 9×9×9 格点。",
+   how:"对输入 RGB 在 9×9×9 表中做三线性插值得到输出 RGB。",
+   result:"启用实验后亮度分布、HF、暗部均变化；当前默认关闭。"},
+  {id:"cproc", num:16, title:"CPROC / IE", sub:"cproc / ie（CPSL 另属控制）", status:"on",
+   what:"RGB 后处理：CPROC 调亮度/对比/饱和度/色调；IE 为图像增强模块。",
+   params:"cproc: enable=1, brightness/contrast/saturation/hue=128（中性）；ie: enable=0, mode=0。",
+   how:"cproc 对 RGB 做增益/偏移调节；IE 当前关闭；CPSL 是补光灯控制（见控制通路）。",
+   result:"当前处于中性默认值，主要提供风格微调入口。"},
+  {id:"csm", num:17, title:"CSM RGB→YUV", sub:"csm", status:"on",
+   what:"把 RGB 按标准矩阵转换为 YCbCr，决定输出颜色空间和范围。",
+   params:"full_range=1；y_offset=0；c_offset=0；coeff=[0.299,0.587,0.114,-0.169,-0.331,0.5,0.5,-0.419,-0.081]（BT.601）。",
+   how:"3×3 矩阵乘法把 RGB 变换成 Y/U/V，并按 full_range 设置范围。",
+   result:"决定 NV12 输出的 YUV 矩阵与范围；修改 full_range 在当前场景变化较小。"},
+  {id:"ynr", num:18, title:"YNR 亮度降噪", sub:"ynr_v3", status:"on",
+   what:"YUV 域亮度空域降噪，抑制亮度颗粒同时保留纹理。",
+   params:"enable=1；Setting[2]×13 ISO；ISO50 示例 lumaPara、low_bf1/2=0.5、low_edge_adj_thresh=7、high_weight=0.78、hi_edge_thed=100、ynr_bft3x3_bypass=0 等。",
+   how:"按 ISO 选参数，按亮度低/高区和边缘阈值控制多级滤波权重。",
+   result:"平坦区颗粒减少；当前正常场景单模块关闭变化小，低光更明显。"},
+  {id:"cnr", num:19, title:"CNR 色度降噪", sub:"cnr_v2", status:"on",
+   what:"YUV 域色度降噪，去掉彩色噪点、色块同时避免色彩溢出。",
+   params:"enable=1；Kernel_Coeff.kernel_5x5；Setting[2]×13 ISO；ISO50 示例 hf_denoise_strength=8、hf_color_sat=1.5、lf_denoise_strength=8、lf_color_sat=4、color_sat_adj=40。",
+   how:"按 ISO 调高频/低频色度降噪强度和饱和度；5×5 核做空间滤波。",
+   result:"减少彩噪/色块；当前正常场景关闭 CNR 的 flat_Ustd 变化很小。"},
+  {id:"sharp", num:20, title:"Sharp 锐化", sub:"sharp_v4", status:"on",
+   what:"亮度边缘增强，提升细节和清晰度；过强会产生白边、放大噪声。",
+   params:"enable=1；Setting[2]×13 ISO；ISO50 示例 pbf_gain=0.8、gaus_ratio=0、sharp_ratio=15、bf_gain=2、bf_ratio=1，以及 luma_para/kernel_para。",
+   how:"预滤波 + 多尺度高频增强，按 ISO 和亮度区调强度/阈值。",
+   result:"关闭锐化 HF −28.8%～−44.1%，画面明显变软；锐化也放大噪声。"},
+  {id:"cgc", num:21, title:"CGC 色域/范围", sub:"cgc", status:"off",
+   what:"颜色/色域与 YUV 范围限制处理。",
+   params:"op_mode=AUTO；cgc_ratio_en=0；cgc_yuv_limit=0。",
+   how:"当前两个开关都为 0，模块不参与限制/压缩。",
+   result:"开启实验变化很小；当前默认关闭。"},
+  {id:"scaler", num:22, title:"Scaler / 输出", sub:"mainpath /dev/video71", status:"on",
+   what:"将处理后的 YUV 缩放/打包成目标分辨率输出给用户态。",
+   params:"当前抓帧：1920×1080 NV12，60 帧取最后一帧；主通路 video71。",
+   how:"ISP 输出写 V4L2 capture buffer，同时继续向 /dev/video78 写每帧统计。",
+   result:"最终得到可解码/可分析的 NV12 图像；统计回到 3A 闭环形成下一帧反馈。"}
+];
+
+const controlNodes = [
+  {id:"config", num:"C1", title:"IQ JSON + 标定配置", sub:"sensor_calib / module_calib / scene_isp30", status:"cfg", calib:true,
+   x:50, y:610, w:230, h:92,
+   what:"整套 IQ 数据库：场景树 normal/hdr × day、ISO 分档表、标定数据表（BLC/DPC/LSC/GIC/CCM/AWB 白点/sensor_calib）。",
+   params:"main_scene[2]；scene_isp30 31 个模块；ISO 50…204800 共 13 档；LSC 16 组表；CCM 14 矩阵。",
+   how:"rkaiq_3A_server 启动/重载时读取；官方工具可通过 rkaiq_tool_server 实时修改其中的参数。",
+   result:"决定 3A 策略和各像素模块的参数表；不是像素节点。"},
+  {id:"server", num:"C2", title:"rkaiq_3A_server", sub:"用户态：AE / AWB / AF 算法", status:"cfg", calib:false,
+   x:350, y:600, w:270, h:106,
+   what:"用户态 3A/IQ 引擎：读统计、运行 AE/AWB/AF 算法、按场景/ISO/光源插值 IQ 参数，并分别输出 ISP 参数和 sensor 控制。",
+   params:"AE：AecGridWeight 225、Route、DySetpoint、Evbias；AWB：7 光源表、limitRange、damp/阈值；AF：sys_static_cfg 中 DISABLE_AF，当前不可用。",
+   how:"每帧：video78 stats → 算法计算 → video79 params（ISP）+ sensor subdev/I2C（曝光增益）。",
+   result:"像素通路每个节点的实际参数和 sensor 曝光/增益都由它决定；有 1–2 帧更新延迟。"},
+  {id:"stats", num:"C3", title:"/dev/video78 统计", sub:"rkisp-statistics · META_CAPTURE · RK1S", status:"cfg", calib:false,
+   x:710, y:520, w:210, h:78,
+   what:"ISP 硬件每帧输出的 3A 统计元数据节点（不是图像）。",
+   params:"RAWAE 曝光均值网格、RAWHIST 直方图、RAWAWB 白平衡统计、RAWAF 对焦统计等。",
+   how:"ISP subdev pad3 → rkisp-statistics；用户态 dequeue 读取后交给 3A 算法。",
+   result:"3A 的“眼睛”：没有它 AE/AWB 无法自动决定下一帧参数。"},
+  {id:"params", num:"C4", title:"/dev/video79 ISP 参数", sub:"rkisp-input-params · META_OUTPUT · RK1P", status:"cfg", calib:false,
+   x:710, y:690, w:210, h:78,
+   what:"用户态向 ISP 下发各模块参数的元数据节点（不是图像）。",
+   params:"模块使能/更新 mask + BLS、DPCC、LSC、AWB gain、CCM、Gamma、CPROC、NR、Sharp 等参数。",
+   how:"rkaiq_3A_server 把每帧参数 queue 到 /dev/video79 → rkisp-isp-subdev pad1 → 硬件 shadow 寄存器。",
+   result:"像素通路各节点按这些参数处理；它本身不直接写 sensor I2C。"},
+  {id:"sensor", num:"C5", title:"Sensor I2C 控制", sub:"sensor subdev → 寄存器", status:"cfg", calib:false,
+   x:350, y:800, w:270, h:74,
+   what:"AE 通过 sensor 子设备控制接口，把曝光时间/增益写入 sensor 寄存器（最终走 I2C）。",
+   params:"曝光时间、模拟增益 Again、数字增益 Dgain、HDR/场景模式等；换算依赖 sensor_calib.Gain2Reg/Time2Reg 和 CISGainSet/CISTimeSet。",
+   how:"rkaiq_3A_server → V4L2 sensor subdev controls → driver → I2C 写 sensor 寄存器。",
+   result:"改变 sensor 的曝光/增益工作点；与 video79 的 ISP 参数是两条独立输出。"}
+];
+
+const statusClass = s => (s==="off"||s==="miss") ? "off" : (s==="warn" ? "warn" : "on");
+
+function svgEl(tag, attrs={}, text=null){
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text !== null) el.textContent = text;
+  return el;
+}
+
+// layout pixel nodes: rows 8,8,6
+const ROWS = [[0,8],[8,16],[16,22]];
+const BOX_W=168, BOX_H=64, GAP=16, X0=52;
+const ROW_Y=[72,220,368];
+pixelNodes.forEach((n,i)=>{
+  let row=0;
+  if(i>=8 && i<16) row=1;
+  if(i>=16) row=2;
+  const col = row===0 ? i : (row===1 ? i-8 : i-16);
+  n.x = X0 + col*(BOX_W+GAP);
+  n.y = ROW_Y[row];
+  n.w = BOX_W; n.h = BOX_H;
+  n.group = "pixel";
+});
+controlNodes.forEach(n=>{ n.group="control"; n.w=n.w||200; n.h=n.h||80; });
+const allNodes = [...pixelNodes, ...controlNodes];
+const byId = Object.fromEntries(allNodes.map(n=>[n.id,n]));
+
+const svg = document.getElementById("diagram");
+const defs = svgEl("defs");
+const marker = svgEl("marker",{id:"arrow",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"});
+marker.appendChild(svgEl("path",{d:"M 0 0 L 10 5 L 0 10 z",fill:"#94a3b8"}));
+const markerBlue = svgEl("marker",{id:"arrow-blue",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"});
+markerBlue.appendChild(svgEl("path",{d:"M 0 0 L 10 5 L 0 10 z",fill:"#6aa7f5"}));
+defs.appendChild(marker); defs.appendChild(markerBlue);
+svg.appendChild(defs);
+
+// band labels
+svg.appendChild(svgEl("text",{x:52,y:34,class:"band-label",fill:"#1f6feb"},"像素数据通路（Pixel Data Path）"));
+svg.appendChild(svgEl("text",{x:52,y:58,class:"edge-label"},"一帧图像实际经过的 ISP 硬件顺序：Sensor RAW（GBRG）→ CSI/DPHY → CIF → rkisp1-vir1 → … → NV12 输出"));
+svg.appendChild(svgEl("text",{x:50,y:550,class:"band-label",fill:"#9a4ec2"},"控制 / 配置通路（Control & Config Path）"));
+svg.appendChild(svgEl("text",{x:320,y:550,class:"edge-label"},"3A 闭环：统计 → 算法 → ISP 参数 / sensor I2C；IQ JSON 提供场景、ISO 分档和标定表"));
+
+// edges holder
+const edgesLayer = svgEl("g",{id:"edges"});
+const nodesLayer = svgEl("g",{id:"nodes"});
+const labelsLayer = svgEl("g",{id:"labels"});
+svg.appendChild(edgesLayer); svg.appendChild(labelsLayer); svg.appendChild(nodesLayer);
+
+function addEdge(id, d, cls, markerId="arrow", label=null, labelPos=null){
+  const p = svgEl("path",{id, d, class:"edge "+cls, "marker-end":`url(#${markerId})`});
+  edgesLayer.appendChild(p);
+  if(label){
+    const t=svgEl("text",{x:labelPos[0],y:labelPos[1],class:"edge-label"},label);
+    labelsLayer.appendChild(t);
+  }
+  return p;
+}
+
+// pixel consecutive edges
+const pixelEdges=[];
+for(let i=0;i<pixelNodes.length-1;i++){
+  const a=pixelNodes[i], b=pixelNodes[i+1];
+  let d;
+  if(a.y===b.y){
+    d=`M ${a.x+a.w} ${a.y+a.h/2} L ${b.x} ${b.y+b.h/2}`;
+  } else {
+    // wrap to next row: down from a bottom-center, across, down into b top
+    const ay=a.y+a.h, by=b.y, ax=a.x+a.w/2, bx=b.x+b.w/2;
+    const midY=ay+22;
+    d=`M ${ax} ${ay} L ${ax} ${midY} L ${bx} ${midY} L ${bx} ${by}`;
+  }
+  const id=`edge-p${i}`;
+  addEdge(id,d,"pixel-edge","arrow-blue");
+  pixelEdges.push(id);
+}
+// pixel start label from sensor
+labelsLayer.appendChild(svgEl("text",{x:52,y:68,class:"edge-label"},"Sensor RAW → CSI/DPHY/CIF → rkisp1-vir1") );
+// control edges
+const controlEdges = [
+  ["e-config-server", "M 280 654 L 350 654", "control-edge", "IQ/配置加载", [286,642]],
+  ["e-stats-server", "M 710 559 L 620 600", "control-edge", "读取统计", [615,560]],
+  ["e-server-params", "M 620 645 C 670 645 690 700 710 725", "control-edge", "写 ISP 参数", [625,700]],
+  ["e-server-sensor", "M 485 706 L 485 800", "control-edge", "AE 曝光/增益 → I2C", [492,755]],
+  ["e-params-isp", "M 920 700 C 1330 700 1500 560 1490 436", "control-edge", "每帧 ISP 参数生效", [1280,540]],
+  ["e-isp-stats", "M 1300 436 C 1250 490 980 490 915 520", "control-edge", "每帧统计", [1080,490]],
+  ["e-sensor-raw", "M 350 836 C 15 836 15 104 52 104", "control-edge", "I2C → Sensor RAW", [24,480]]
+];
+const edgeMap={};
+const controlEdgeIds=[];
+controlEdges.forEach(([id,d,cls,label,pos])=>{
+  const p=addEdge(id,d,cls,"arrow",label,pos);
+  edgeMap[id]=p; controlEdgeIds.push(id);
+});
+pixelEdges.forEach(id=>edgeMap[id]=document.getElementById(id));
+
+// nodes render
+allNodes.forEach(n=>{
+  const g=svgEl("g",{class:"node "+(n.group==="control"?"control":""), "data-id":n.id});
+  const fill = n.group==="control" ? "#fbf6ff" : "#ffffff";
+  const stroke = n.group==="control" ? "#b88bd4" : "#8fb3e8";
+  g.appendChild(svgEl("rect",{x:n.x,y:n.y,width:n.w,height:n.h,rx:9,fill,stroke}));
+  // number circle
+  g.appendChild(svgEl("circle",{cx:n.x+16,cy:n.y+17,r:9,fill:n.group==="control"?"#9a4ec2":"#1f6feb"}));
+  const numTxt = String(n.num);
+  const num = svgEl("text",{x:n.x+16,y:n.y+20.5,"text-anchor":"middle",class:"nnum",fill:"#fff"},numTxt);
+  // remove class fill override; inline fill
+  g.appendChild(num);
+  // title (truncate if long)
+  const title = n.title.length>14 ? n.title.slice(0,13)+"…" : n.title;
+  g.appendChild(svgEl("text",{x:n.x+30,y:n.y+21,class:"nt"},title));
+  // status short at right top
+  const st=STATUS[n.status]||STATUS.on;
+  g.appendChild(svgEl("text",{x:n.x+n.w-8,y:n.y+19,"text-anchor":"end",class:"nstatus",fill:st.color},st.short));
+  // sub line(s)
+  const sub = n.sub.length>24 ? n.sub.slice(0,23)+"…" : n.sub;
+  g.appendChild(svgEl("text",{x:n.x+10,y:n.y+44,class:"ns"},sub));
+  // if control maybe add one more short note? skip
+  g.addEventListener("click",()=>selectNode(n.id,true));
+  nodesLayer.appendChild(g);
+  n.el=g;
+});
+
+// add input/output mini labels
+labelsLayer.appendChild(svgEl("text",{x:52,y:462,class:"edge-label"},"↳ 输出到 V4L2 mainpath /dev/video71（1920×1080 NV12），同时统计写回 /dev/video78"));
+
+// detail panel
+const info=document.getElementById("info");
+function esc(s){return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));}
+function statusLabel(s){return {on:"开 / 生效",off:"关 / 未启用",warn:"部分生效 / 缺条件",miss:"缺标定文件",cfg:"配置/控制"}[s]||s;}
+function renderInfo(n){
+  const st=STATUS[n.status]||STATUS.cfg;
+  info.innerHTML=`
+    <h2>${esc(n.num)}. ${esc(n.title)}</h2>
+    <div class="meta"><code>${esc(n.sub)}</code></div>
+    <div>
+      <span class="badge ${statusClass(n.status)}">${esc(statusLabel(n.status))}</span>
+      ${n.calib?'<span class="badge calib">标定数据/配置</span>':''}
+      <span class="badge">${n.group==="pixel"?"像素数据通路":"控制/配置通路"}</span>
+    </div>
+    <h3>它做什么</h3><p>${esc(n.what)}</p>
+    <h3>IQ JSON 里实际长什么样</h3><pre>${esc(n.params)}</pre>
+    <h3>怎么生效</h3><p>${esc(n.how)}</p>
+    <h3>最终结果</h3><p>${esc(n.result)}</p>`;
+}
+let selectedId=null;
+function selectNode(id,manual=false){
+  selectedId=id;
+  allNodes.forEach(n=>{
+    n.el.classList.toggle("active", n.id===id);
+  });
+  const n=byId[id]; if(n) renderInfo(n);
+  if(manual && playing) { /* keep playing? just select */ }
+}
+renderInfo(pixelNodes[0]);
+
+// playback
+let playing=true, mode="pixel", timer=null, idx=0, pixelDone=0;
+let seq=[], edgeIds=[];
+function buildSeq(){
+  if(mode==="pixel"){
+    seq=pixelNodes.map(n=>n.id);
+    edgeIds=pixelEdges.slice();
+  } else if(mode==="control"){
+    seq=["config","stats","server","params","sensor"];
+    edgeIds=Object.values(edgeMap);
+  } else { // both: interleave pixel steps with control loop highlights
+    seq=[];
+    // Start control sequence once, then pixel sequence, but alternate: control cycle step every few pixel? Simpler: concat with control token cycling
+    // We'll create sequence: control IDs with step numbers repeated? Instead let player handle special mode below.
+    seq=["config","stats","server","params","sensor", ...pixelNodes.map(n=>n.id)];
+    edgeIds=["e-config-server","e-stats-server","e-server-params","e-server-sensor", ...pixelEdges];
+  }
+}
+function clearAnim(){
+  document.querySelectorAll(".node").forEach(el=>{el.classList.remove("active","dim")});
+  document.querySelectorAll(".edge").forEach(el=>{el.classList.remove("flowing","done")});
+}
+function applyStep(){
+  const id=seq[idx];
+  // highlight only current active node; mark done generic? We'll keep active clear
+  document.querySelectorAll(".node").forEach(el=>{
+    el.classList.toggle("active", el.dataset.id===id);
+  });
+  const n=byId[id]; if(n) renderInfo(n);
+  // animate edges corresponding to path mode
+  document.querySelectorAll(".edge").forEach(el=>el.classList.remove("flowing"));
+  if(mode==="pixel"){
+    if(idx>0){
+      const eid=pixelEdges[idx-1];
+      if(eid){ edgeMap[eid].classList.add("flowing"); }
+    }
+    // dim non-visited? fade future nodes? keep readable; just active
+  } else if(mode==="control"){
+    controlEdgeIds.forEach(id=>{ if(edgeMap[id]) edgeMap[id].classList.add("flowing"); });
+  } else {
+    Object.values(edgeMap).forEach(e=>e.classList.add("flowing"));
+  }
+}
+function tick(){
+  if(!seq.length) buildSeq();
+  applyStep();
+  idx=(idx+1)%seq.length;
+}
+function start(){
+  stopTimer();
+  if(!seq.length || idx>=seq.length) { idx=0; }
+  buildSeq();
+  if(mode==="both"){ idx=0; }
+  playing=true;
+  document.getElementById("btn-play").classList.add("active");
+  timer=setInterval(tick, Number(document.getElementById("speed").value));
+  tick();
+}
+function stopTimer(){ if(timer){clearInterval(timer);timer=null;} }
+function pause(){
+  playing=false; stopTimer();
+  document.getElementById("btn-play").classList.remove("active");
+}
+function reset(){
+  pause(); idx=0; clearAnim(); renderInfo(pixelNodes[0]); selectedId=null;
+  document.querySelectorAll(".node").forEach(el=>el.classList.remove("dim"));
+}
+function setMode(m){
+  mode=m;
+  ["btn-pixel","btn-control","btn-both"].forEach(id=>document.getElementById(id).classList.remove("active"));
+  document.getElementById(m==="pixel"?"btn-pixel":m==="control"?"btn-control":"btn-both").classList.add("active");
+  // highlight band? clear then start
+  clearAnim(); idx=0; buildSeq();
+  if(playing){ start(); } else { tick(); pause(); }
+}
+document.getElementById("btn-play").addEventListener("click",start);
+document.getElementById("btn-pause").addEventListener("click",pause);
+document.getElementById("btn-step").addEventListener("click",()=>{
+  pause(); if(!seq.length) buildSeq(); applyStep(); idx=(idx+1)%seq.length;
+});
+document.getElementById("btn-reset").addEventListener("click",reset);
+document.getElementById("btn-pixel").addEventListener("click",()=>setMode("pixel"));
+document.getElementById("btn-control").addEventListener("click",()=>setMode("control"));
+document.getElementById("btn-both").addEventListener("click",()=>setMode("both"));
+document.getElementById("speed").addEventListener("change",()=>{ if(playing) start(); });
+document.getElementById("chk-calib").addEventListener("change",e=>{
+  const on=e.target.checked;
+  document.querySelectorAll(".node").forEach(el=>{
+    const n=byId[el.dataset.id];
+    el.classList.toggle("calib-target", !!(on && n && n.calib));
+  });
+  if(on){
+    const targets=allNodes.filter(n=>n.calib).map(n=>n.title).join("、");
+    info.innerHTML=`<h2>标定数据注入</h2><div class="meta">绿色描边的节点使用标定数据/配置</div>
+      <p><b>Sensor/模组：</b>sensor_calib（Gain2Reg、Time2Reg、CISGainSet/CISTimeSet）、module_calib（FNumber/EFL/LensT/IRCutT）→ 供 3A 与 sensor driver 使用。</p>
+      <p><b>RAW/颜色标定表：</b>${esc(targets)} 等模块的标定参数直接进入对应硬件模块。</p>
+      <p><b>当前板子：</b>LSC 有 16 组表、CCM 有 14 矩阵、BLC/DPC/GIC 有按 ISO 数据；CAC 的 PSF 文件缺失；GIC 当前 enable=0。</p>`;
+  } else {
+    if(selectedId) selectNode(selectedId); else renderInfo(pixelNodes[0]);
+  }
+});
+
+// initial
+buildSeq();
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "experiment_id": "EXP-20261214-imx415-awb",
+  "title": "imx415 AWB Gain 白平衡增益对比",
+  "question": "关闭 AWB 自动白平衡（固定单位增益）后，画面色偏如何变化？",
+  "hypothesis": "固定单位增益后画面偏色，chroma_cast 上升、U/V 均值偏移",
+  "owner": "jiaqishi",
+  "created_at": "2026-12-14T19:57:10+08:00",
+  "board_default": "rk3588-atk",
+  "platform": "RK3588 / Buildroot 2024.02 / 6.1.141",
+  "sensor": "imx415",
+  "module": "CMK-OT2022-PX1",
+  "lens": "IR0147-50IRC-8M-F20",
+  "csi_port": "CSI2",
+  "iq_file": "/etc/iqfiles/imx415_CMK-OT2022-PX1_IR0147-50IRC-8M-F20.json",
+  "pipeline": {
+    "media": "/dev/media7",
+    "sensor_entity": "m03_b_imx415 2-001a",
+    "dphy": "dphy0",
+    "csi": "csi2",
+    "cif": "cif1",
+    "isp_vir": "rkisp1-vir1",
+    "video": "/dev/video71",
+    "video_self": "/dev/video72",
+    "video_stats": "/dev/video78",
+    "video_params": "/dev/video79",
+    "topo_id": "media7-imx415-2-001a-dphy0-csi2-cif1-rkisp1-vir1-video71",
+    "topo_short": "imx415-2-001a-dphy0-csi2-cif1-rkisp1-vir1-video71"
+  },
+  "variables": [
+    "wb_v21.control.mode",
+    "wb_v21.manualPara.cfg.mwbGain"
+  ],
+  "controls": [
+    "光照",
+    "色温",
+    "距离",
+    "帧率",
+    "分辨率",
+    "曝光/增益策略",
+    "IQ 其他模块"
+  ],
+  "success_criteria": [
+    "chroma_cast 可量化上升",
+    "U/V 均值可量化偏移",
+    "IQ 恢复 sha256 一致"
+  ],
+  "prerequisites": [],
+  "project": "isp",
+  "root": "experiments",
+  "scene": "桌面固定视角（果汁盒/瓶子，镜头已摆正）",
+  "pipeline_stage": "RAW 前端",
+  "target_node": "AWB Gain 白平衡增益",
+  "node_key": "awb_gain",
+  "iq_modules": [
+    "wb_v21"
+  ],
+  "notes": ""
+}

@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "experiment_id": "EXP-20261214-imx415-cgc",
+  "title": "imx415 CGC 色域/范围限制对比",
+  "question": "开启 CGC yuv_limit 后，输出范围/极端亮度如何变化？",
+  "hypothesis": "开启 yuv_limit 后输出 YUV 被限制，极端亮度/色度可能出现截断或变化",
+  "owner": "jiaqishi",
+  "created_at": "2026-12-14T20:17:08+08:00",
+  "board_default": "rk3588-atk",
+  "platform": "RK3588 / Buildroot 2024.02 / 6.1.141",
+  "sensor": "imx415",
+  "module": "CMK-OT2022-PX1",
+  "lens": "IR0147-50IRC-8M-F20",
+  "csi_port": "CSI2",
+  "iq_file": "/etc/iqfiles/imx415_CMK-OT2022-PX1_IR0147-50IRC-8M-F20.json",
+  "pipeline": {
+    "media": "/dev/media7",
+    "sensor_entity": "m03_b_imx415 2-001a",
+    "dphy": "dphy0",
+    "csi": "csi2",
+    "cif": "cif1",
+    "isp_vir": "rkisp1-vir1",
+    "video": "/dev/video71",
+    "video_self": "/dev/video72",
+    "video_stats": "/dev/video78",
+    "video_params": "/dev/video79",
+    "topo_id": "media7-imx415-2-001a-dphy0-csi2-cif1-rkisp1-vir1-video71",
+    "topo_short": "imx415-2-001a-dphy0-csi2-cif1-rkisp1-vir1-video71"
+  },
+  "variables": [
+    "cgc.TuningPara.cgc_yuv_limit"
+  ],
+  "controls": [
+    "光照",
+    "色温",
+    "距离",
+    "帧率",
+    "分辨率",
+    "曝光/增益策略",
+    "IQ 其他模块"
+  ],
+  "success_criteria": [
+    "指标可量化变化",
+    "IQ 恢复 sha256 一致"
+  ],
+  "prerequisites": [],
+  "project": "isp",
+  "root": "experiments",
+  "scene": "手机全屏黑白棋盘格（CGC 抓帧时提前放置）",
+  "pipeline_stage": "YUV 域",
+  "target_node": "CGC / 范围",
+  "node_key": "cgc",
+  "iq_modules": [
+    "cgc"
+  ],
+  "notes": "CGC 两批次均使用手机黑白棋盘格场景；A/B 同场景同参数有效，但与桌面场景实验不可直接跨实验对比。"
+}
