@@ -713,7 +713,7 @@
   </div>
 
   <div class="module-panel" id="module-panel">
-    <div class="module-head"><strong>可选模块</strong><span>勾选启用；速率可调；同步方式手动选，默认 PTP，硬同步优先。相机/IMU 为基线，始终显示。</span></div>
+    <div class="module-head"><strong>可选模块</strong><span>勾选启用；速率可调；同步方式手动选，默认 PTP，硬同步优先。相机/IMU 为基线，始终显示。LiDAR 分机械/半固态/固态；毫米波 Radar 通常只分机械旋转/固态，半固态不是标准分类。</span></div>
     <div class="module-rows">
       <div class="module-row">
         <label><input type="checkbox" data-module="lidar_rot"> LiDAR 机械</label>
@@ -725,6 +725,15 @@
         <span class="module-badge hard" data-badge="lidar_rot">PTP · hard</span>
       </div>
       <div class="module-row">
+        <label><input type="checkbox" data-module="lidar_semi"> LiDAR 半固态</label>
+        <input type="number" data-rate="lidar_semi" value="10" min="1" max="100" step="1" aria-label="LiDAR 半固态速率 Hz">
+        <span>Hz</span>
+        <select data-sync="lidar_semi" aria-label="LiDAR 半固态同步方式">
+          <option value="ptp">PTP / gPTP</option><option value="pps">PPS + UTC</option><option value="trigger">外部触发</option><option value="free">自由运行</option>
+        </select>
+        <span class="module-badge hard" data-badge="lidar_semi">PTP · hard</span>
+      </div>
+      <div class="module-row">
         <label><input type="checkbox" data-module="lidar_solid"> LiDAR 固态</label>
         <input type="number" data-rate="lidar_solid" value="10" min="1" max="100" step="1" aria-label="LiDAR 固态速率 Hz">
         <span>Hz</span>
@@ -734,19 +743,19 @@
         <span class="module-badge hard" data-badge="lidar_solid">PTP · hard</span>
       </div>
       <div class="module-row">
-        <label><input type="checkbox" data-module="radar_rot"> Radar 机械</label>
-        <input type="number" data-rate="radar_rot" value="20" min="1" max="100" step="1" aria-label="Radar 机械速率 Hz">
+        <label><input type="checkbox" data-module="radar_rot"> Radar 机械旋转</label>
+        <input type="number" data-rate="radar_rot" value="20" min="1" max="100" step="1" aria-label="Radar 机械旋转速率 Hz">
         <span>Hz</span>
-        <select data-sync="radar_rot" aria-label="Radar 机械同步方式">
+        <select data-sync="radar_rot" aria-label="Radar 机械旋转同步方式">
           <option value="ptp">PTP / gPTP</option><option value="pps">PPS + UTC</option><option value="trigger">外部触发</option><option value="free">自由运行</option>
         </select>
         <span class="module-badge hard" data-badge="radar_rot">PTP · hard</span>
       </div>
       <div class="module-row">
-        <label><input type="checkbox" data-module="radar_solid"> Radar 固态</label>
-        <input type="number" data-rate="radar_solid" value="20" min="1" max="100" step="1" aria-label="Radar 固态速率 Hz">
+        <label><input type="checkbox" data-module="radar_solid"> Radar 固态（MIMO）</label>
+        <input type="number" data-rate="radar_solid" value="20" min="1" max="100" step="1" aria-label="Radar 固态 MIMO 速率 Hz">
         <span>Hz</span>
-        <select data-sync="radar_solid" aria-label="Radar 固态同步方式">
+        <select data-sync="radar_solid" aria-label="Radar 固态 MIMO 同步方式">
           <option value="ptp">PTP / gPTP</option><option value="pps">PPS + UTC</option><option value="trigger">外部触发</option><option value="free">自由运行</option>
         </select>
         <span class="module-badge hard" data-badge="radar_solid">PTP · hard</span>
@@ -1279,7 +1288,7 @@
       <div class="fusion-card"><b>Camera · 30 fps</b><span>frame #3（0-based）：曝光 102.4–107.4 ms，<b>t_cam=104.9 ms</b><br>frame #4：曝光 135.7–140.7 ms，<b>t_cam=138.2 ms</b><br><span>同一 radar scan 复用给 #3/#4；本例按全局快门；卷帘用 ref_mid</span></span></div>
       <div class="fusion-card"><b>Radar · 20 Hz</b><span>scan #2：[100, 150] ms<br>scan 中点 125.0 ms<br>某点 <b>t_r = 120.0 ms</b><br><span>同一 scan 可复用给 frame #3/#4</span></span></div>
       <div class="fusion-card"><b>IMU · 240 Hz</b><span>融合数值示例按 A（ODR/FIFO）<br>t_cam #3 两侧：104.667 / 108.833 ms<br>t_cam #4 两侧：138.0 / 142.167 ms<br>t_r 两侧：117.167 / 121.333 ms<br>α_cam=0.056，α_r=0.680</span></div>
-      <div class="fusion-card"><b>LiDAR · 10 Hz <span class="tag">点云示例</span></b><span>scan：[100, 200] ms，mid=150 ms<br>某点 <b>t_l=130 ms</b>；IMU 两侧 129.667/133.833 ms，α_l=0.080<br>机械式逐点时间，固态用积分窗口<br><span>与 Radar 并行使用；t_cam #3/#4 都在 scan 内</span></span></div>
+      <div class="fusion-card"><b>LiDAR · 10 Hz <span class="tag">点云示例</span></b><span>scan：[100, 200] ms，mid=150 ms<br>某点 <b>t_l=130 ms</b>；IMU 两侧 129.667/133.833 ms，α_l=0.080<br>机械/半固态逐点或逐行时间，固态用积分/帧窗口<br><span>与 Radar 并行使用；t_cam #3/#4 都在 scan 内</span></span></div>
     </div>
 
     <div class="plot-wrap"><svg class="fusion-plot" viewBox="0 0 1000 300" role="img" aria-label="相机曝光、Radar scan、IMU 样本和 t_cam 参考线的时间对齐示意">
@@ -1361,7 +1370,7 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
           <tr><td>Camera frame</td><td><code>frame_id, exposure_start/end, t_cam, pose, K</code></td><td>参考时刻、投影、运动补偿</td></tr>
           <tr><td>Radar</td><td><code>scan_id, scan_start/end, point_time, xyz, Doppler</code></td><td>逐点运动补偿、投影、关联</td></tr>
           <tr><td>IMU</td><td><code>t_i, gyro, acc</code></td><td>插值、预积分、去畸变</td></tr>
-          <tr><td>LiDAR（可选）</td><td><code>scan_id, scan_start/end, point_time, xyz, intensity</code></td><td>几何/点云融合；机械式逐点时间，固态记录积分窗口</td></tr>
+          <tr><td>LiDAR（可选）</td><td><code>scan_id, scan_start/end, point_time, xyz, intensity</code></td><td>几何/点云融合；机械/半固态记录逐点/逐行时间，固态记录积分/帧窗口</td></tr>
           <tr><td>标定/同步</td><td><code>T_cam_radar, T_cam_lidar, Δt, phc_id, ptp_offset, sync_status</code></td><td>投影、时间偏移、有效性判断</td></tr>
         </tbody>
       </table>
@@ -1434,9 +1443,10 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
 
   const MODULE_DEFS = {
     lidar_rot:   { label: "LiDAR 机械", rate: 10, sync: "ptp", kind: "rotary", color: COLORS.teal, selected: false },
+    lidar_semi:  { label: "LiDAR 半固态", rate: 10, sync: "ptp", kind: "semi",   color: COLORS.teal, selected: false },
     lidar_solid: { label: "LiDAR 固态", rate: 10, sync: "ptp", kind: "solid",  color: COLORS.teal, selected: false },
-    radar_rot:   { label: "Radar 机械", rate: 20, sync: "ptp", kind: "rotary", color: COLORS.amber, selected: false },
-    radar_solid: { label: "Radar 固态", rate: 20, sync: "ptp", kind: "solid",  color: COLORS.amber, selected: false }
+    radar_rot:   { label: "Radar 机械旋转", rate: 20, sync: "ptp", kind: "rotary", color: COLORS.amber, selected: false },
+    radar_solid: { label: "Radar 固态（MIMO）", rate: 20, sync: "ptp", kind: "solid",  color: COLORS.amber, selected: false }
   };
   const SYNC_LABELS = { ptp: "PTP / gPTP", pps: "PPS + UTC", trigger: "外部触发", free: "自由运行" };
   function syncHard(mode) { return mode !== "free"; }
@@ -1747,7 +1757,8 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
       } else {
         append(gData, el("rect", {
           x: a, y: lane.y - 10, width: Math.max(1, b - a), height: 20,
-          fill: color, opacity: 0.14, stroke: color, "stroke-width": 1
+          fill: color, opacity: 0.14, stroke: color, "stroke-width": 1,
+          ...(def.kind === "semi" ? { "stroke-dasharray": "4 3" } : {})
         }));
       }
 

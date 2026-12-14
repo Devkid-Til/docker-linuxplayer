@@ -877,8 +877,8 @@
         <tr><td>触发/时间戳板</td><td>GPIO / timer / capture / UART / SPI / 1× Ethernet GM</td><td>双向</td><td>PPS、PWM、SoE、DRDY、FS/FE、trigger_ts、PTP</td><td>PTP GM + 硬件锁存 / 事件 FIFO；PTP 经交换机分发</td><td>MCU 或 FPGA、外设实例、引脚、PHY/switch</td></tr>
         <tr><td>Camera</td><td>MIPI CSI-2 / I2C / GPIO</td><td>数据 → RK3588；控制 ← RK3588</td><td>CSI lane、MCLK、EFSYNC/FSIN、SoE</td><td>曝光/读出；SoE 回触发板锁存</td><td>型号、lane、连接器、同步引脚</td></tr>
         <tr><td>IMU</td><td>SPI/I2C + DRDY/FSYNC</td><td>双向</td><td>ODR、FIFO、DRDY、FSYNC/CLKIN</td><td>样本时刻重建；相位对齐</td><td>型号、接口、FSYNC 是否引出</td></tr>
-        <tr><td>LiDAR</td><td>Ethernet / PPS / trigger</td><td>双向</td><td>PTP/gPTP、PPS、trigger、点时间</td><td>scan/点时间；PTP 或锁存</td><td>机械/固态、型号、接口</td></tr>
-        <tr><td>Radar</td><td>Ethernet / PPS / trigger</td><td>双向</td><td>PTP/gPTP、PPS、trigger、Doppler</td><td>scan/帧时间；Doppler</td><td>机械/固态、型号、接口</td></tr>
+        <tr><td>LiDAR</td><td>Ethernet / PPS / trigger</td><td>双向</td><td>PTP/gPTP、PPS、trigger、点时间</td><td>scan/点时间；PTP 或锁存</td><td>机械/半固态/固态、型号、接口</td></tr>
+        <tr><td>Radar</td><td>Ethernet / PPS / trigger</td><td>双向</td><td>PTP/gPTP、PPS、trigger、Doppler</td><td>scan/帧时间；Doppler</td><td>机械旋转/固态 MIMO、型号、接口</td></tr>
         <tr><td>RK3588</td><td>CSI / GMAC / UART / SPI / NVMe</td><td>主机</td><td>CSI、PTP/PHC、trigger_ts、存储</td><td>接收、记录、诊断</td><td>板卡、引脚、PHC、存储</td></tr>
       </tbody>
     </table>
@@ -946,7 +946,7 @@
         <tr><td>触发板 MCU/FPGA</td><td>型号、定时器/捕获/FIFO/PHY</td><td>MCU/FPGA 手册、原理图</td><td>确定外设和寄存器映射</td></tr>
         <tr><td>Camera 模组</td><td>MIPI lane、MCLK、EFSYNC/FSIN、SoE、I2C 地址</td><td>模组原理图、sensor datasheet</td><td>确定连接器和同步引脚</td></tr>
         <tr><td>IMU</td><td>型号、SPI/I2C、DRDY、FSYNC/CLKIN</td><td>datasheet、模组原理图</td><td>确定接口和 ODR/FIFO 配置</td></tr>
-        <tr><td>LiDAR / Radar</td><td>机械/固态、Ethernet/PTP、PPS/trigger</td><td>型号手册、接口规范</td><td>确定 PTP/PPS/trigger 方案</td></tr>
+        <tr><td>LiDAR / Radar</td><td>LiDAR 机械/半固态/固态；Radar 机械旋转/固态 MIMO；Ethernet/PTP、PPS/trigger</td><td>型号手册、接口规范</td><td>确定 PTP/PPS/trigger 方案</td></tr>
         <tr><td>电源 / 电平</td><td>rail、电流、1.8/3.3 V 转换、串阻/ESD</td><td>原理图、SI/PI 评审</td><td>填 rail、连接器、保护器件</td></tr>
       </tbody>
     </table>
@@ -983,8 +983,8 @@
       rk: ["RK3588", "主机：CSI 接收、GMAC PTP slave、UART/SPI 时间戳、NVMe 记录", "板卡、PHC、UART/SPI、存储接口 TBD"],
       camera: ["Camera ×4–6", "MIPI CSI-2 数据；I2C 控制；EFSYNC/FSIN 触发；SoE/STROBE 回传（若引出）", "型号、lane、连接器、同步引脚 TBD"],
       imu: ["IMU", "SPI/I2C；DRDY 回传；FSYNC/CLKIN 可选；样本时刻重建", "型号、ODR/FIFO、FSYNC 是否引出 TBD"],
-      lidar: ["LiDAR（激光雷达）", "Ethernet/PTP 数据；PPS/trigger 可选；逐点/scan 时间", "机械/固态、型号、接口 TBD"],
-      radar: ["Radar（毫米波雷达）", "Ethernet/PTP 数据；PPS/trigger 可选；Doppler", "机械/固态、型号、接口 TBD"],
+      lidar: ["LiDAR（激光雷达）", "Ethernet/PTP 数据；PPS/trigger 可选；逐点/scan 时间", "机械/半固态/固态、型号、接口 TBD"],
+      radar: ["Radar（毫米波雷达）", "Ethernet/PTP 数据；PPS/trigger 可选；Doppler", "机械旋转/固态 MIMO、型号、接口 TBD"],
       power: ["Power / Level", "12 V → 5/3.3/1.8 V；串阻/ESD/地回流", "rail、连接器、保护器件 TBD"],
       nvme: ["NVMe / Storage", "MCAP / LeRobot 记录；带宽/热设计", "容量、接口、持续写带宽 TBD"]
     };
