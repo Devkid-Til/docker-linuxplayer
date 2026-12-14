@@ -1597,12 +1597,12 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
 
   function setView(t0, t1) {
     if (!Number.isFinite(t0) || !Number.isFinite(t1) || t1 <= t0) return;
-    let span = Math.min(Math.max(t1 - t0, 0.5), T_MAX - T_MIN);
-    let a = t0, b = t0 + span;
-    if (a < T_MIN) { b -= a - T_MIN; a = T_MIN; }
-    if (b > T_MAX) { a -= b - T_MAX; b = T_MAX; }
-    a = Math.max(T_MIN, a);
-    view = { t0: a, t1: b };
+    const minSpan = 0.5;
+    const span = Math.min(Math.max(t1 - t0, minSpan), T_MAX - T_MIN);
+    // Clamp the whole window, not just t0.  Otherwise a large pan/zoom
+    // near the left edge can produce {t0:0, t1:0} and every x() becomes NaN.
+    const a = Math.max(T_MIN, Math.min(t0, T_MAX - span));
+    view = { t0: a, t1: a + span };
     cursorT = null;
     render();
   }
