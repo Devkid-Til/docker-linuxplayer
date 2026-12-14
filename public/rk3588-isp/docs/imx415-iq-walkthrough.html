@@ -82,6 +82,7 @@ li{margin:3px 0}
 <ol>
 <li><a href="#basics">先补齐几个概念</a></li>
 <li><a href="#cfa">CFA / Bayer 排列方式</a></li>
+<li><a href="#otp-eeprom">坏点校正、OTP 与 EEPROM</a></li>
 <li><a href="#json-tree">IQ JSON 的顶层结构</a></li>
 <li><a href="#video78-79">/dev/video78 与 /dev/video79（3A 统计/参数）</a></li>
 <li><a href="#sensor">sensor_calib / module_calib</a></li>
@@ -176,6 +177,25 @@ li{margin:3px 0}
 <span>ISP 硬件（各像素节点）</span>
 </div>
 <p class="small">标定数据和控制参数按归属注入对应节点：<code>sensor_calib</code> 给 3A/sensor driver 做曝光/增益换算；<code>ablc_calib</code> 给 BLC，<code>adpcc_calib</code> 给 DPCC，<code>lsc_v2</code> 给 LSC，<code>wb_v21</code> 给 AWB gain，<code>ccm_calib</code> 给 CCM；<code>ae_calib</code> 给运行在用户态的 AE 算法。它们不是依次流过像素路径的硬件阶段。</p>
+
+<h3 id="otp-eeprom">坏点校正、OTP 与 EEPROM</h3>
+<p><b>坏点必须在 RAW 前端处理。</b>流水线顺序是 <code>BLC → DPCC → LSC → GIC → AWB gain → … → Demosaic → CCM → … → Sharp</code>：坏点如果进入 Demosaic 会被插值扩散成多像素/彩色伪影，进入 NR 会被当成边缘或纹理，进入 Sharp 会被进一步放大。因此要先把 DPCC 验证好，再调噪声、锐化和颜色；否则画质调优可能在给坏点打补丁。</p>
+<table>
+<tr><th>项目</th><th>OTP</th><th>EEPROM</th></tr>
+<tr><td>全称</td><td>One-Time Programmable memory（一次性可编程存储器）</td><td>Electrically Erasable Programmable Read-Only Memory（电可擦可编程只读存储器）</td></tr>
+<tr><td>写入能力</td><td>只能写一次，写完不能改（常见为熔丝/反熔丝/浮栅单元）</td><td>可电擦除、重复改写，产线可返修重标定</td></tr>
+<tr><td>位置/形态</td><td>常见于 sensor 芯片内部或 SoC 内部 OTP 控制器</td><td>常见为模组上的独立 I2C/SPI EEPROM 芯片</td></tr>
+<tr><td>容量/成本</td><td>容量小、面积小、成本低</td><td>容量相对大、成本略高</td></tr>
+<tr><td>典型内容</td><td>Sensor ID、模拟 trim、黑电平/增益校准、静态坏点表</td><td>模组 SN、镜头 shading、AF/VCM 标定、颜色标定等模组级数据</td></tr>
+<tr><td>与坏点/DPCC 的关系</td><td>可保存静态坏点表；由驱动/ISP 上电读取，DPCC 用来修正</td><td>可保存模组标定数据；可更新，DPCC 运行时使用对应标定表</td></tr>
+</table>
+<p class="small">注意：行业里有时把出厂只烧一次的模组 EEPROM 也口语化叫 OTP；技术上能擦除重写的是 EEPROM，只能写一次的是 OTP。</p>
+<div class="note">
+<b>当前这块板子的实际情况（实测）：</b><br>
+• <b>SoC 级 OTP：有。</b>RK3588 设备树有 <code>rockchip,rk3588-otp</code>，板端可见 <code>/sys/bus/nvmem/devices/rockchip-otp0</code>（<code>fecc0000.otp</code>）；它属于 SoC/芯片级 OTP（芯片信息、trim、安全等），不是相机模组标定 OTP。<br>
+• <b>相机模块 OTP/EEPROM：当前驱动未使用。</b><code>kernel-6.12/drivers/media/i2c/imx415.c</code> 没有读取 OTP/EEPROM 的代码；板端 DTS 没有 <code>otp_eeprom</code> 节点；imx415 所在 I2C 总线上只扫到传感器地址 <code>0x1a</code>，没有额外模组 EEPROM 地址。<br>
+• 因此当前坏点处理完全依赖 IQ JSON 里的 DPCC：<code>Enable=1</code>、<code>Fast_Mode/Expert_Mode</code> 按 ISO 检测与修正，<code>Sensor_dpcc_auto_en=0</code>；没有从 OTP/EEPROM 加载静态坏点表的路径。
+</div>
 
 <h2 id="json-tree">IQ JSON 的顶层结构</h2>
 <p>当前 imx415 JSON 顶层有 5 个实际数据段：</p>
@@ -405,6 +425,7 @@ rkisp-isp-subdev pad2 (SOURCE) -&gt; rkisp_mainpath (/dev/video71) 等像素输�
 <li><code>Sensor_dpcc</code>：与 sensor 内部坏点校正相关配置，当前自动使能为 0。</li>
 </ul>
 <p>最终结果是减少单点亮/暗坏点及坏点引起的彩色边缘。实验中开关 DPCC 时，孤立亮点/暗点指标有小幅变化；当前场景不是坏点主导，所以肉眼变化不显著。</p>
+<p class="small">时序：DPCC 位于 BLC 之后、LSC/Demosaic/NR/Sharp 之前；坏点先在前端修掉，再做画质调优。OTP/EEPROM 与当前板子状态见上文「坏点校正、OTP 与 EEPROM」。</p>
 <p class="small">已有实验：<code>EXP-20261214-imx415-dpcc</code>。</p>
 <a class="back" href="#toc">↑ 返回目录</a>
 </section>
