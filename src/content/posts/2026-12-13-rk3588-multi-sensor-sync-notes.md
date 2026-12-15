@@ -15,6 +15,19 @@ blocks:
     src: "http://kernelplayer.oss-cn-beijing.aliyuncs.com/kernel-blog/2026-12-13/fig1-system.png"
     alt: "系统框架 · 同一方案内成组同型号：数据通路、IMU 通路与同步控制"
 
+  - type: highlight
+    title: "🔗 核心 HTML 文档与交互演示（建议先看）"
+    meta: "与本文同源，直接打开即可，不用装环境"
+    points:
+      - label: "① 两套相机方案对比"
+        text: "<a href=\"/rk3588-multi-sensor-sync/docs/camera-schemes.html\">打开方案对比与数据契约</a>：两套相机路线、数据格式、时间戳口径和 P0–P5 实施计划。"
+      - label: "② 硬件拓扑"
+        text: "<a href=\"/rk3588-multi-sensor-sync/docs/hardware-topology.html\">打开参考硬件拓扑</a>：可勾选模块、调帧率与曝光，查看触发/采集/IMU 的连接关系。"
+      - label: "③ 交互时间轴"
+        text: "<a href=\"/rk3588-multi-sensor-sync/docs/timeline-interactive.html\">打开多模块同步与交互时间轴</a>：从 60 秒会话级缩放到 10 毫秒单帧级，直接看触发、曝光、读出和 IMU 的时序。"
+      - label: "阅读顺序"
+        text: "先看方案与硬件拓扑，再看交互时间轴；下面的正文是同一内容的文字解释。"
+
   - type: divider
     label: "一 · 问题不是带宽，是「同时」"
     kind: section
@@ -134,25 +147,6 @@ blocks:
       目前的进度是：两套方案的对比、系统框架、硬件时间戳链路和 IMU 方案已经定型，
       时间轴从手绘改成模型驱动——事件公式写进脚本，帧率、曝光时间、触发相位都能调，
       图跟着模型重算，不再靠手工对时刻。
-
-  - type: divider
-    label: "七 · 延伸阅读"
-    kind: section
-
-  - type: paragraph
-    text: >-
-      完整的方案细节、可交互的时序演示和实施计划都放在下面几个页面里，内容和本文同源，
-      需要深挖时可以直接打开。
-
-  - type: more
-    title: "原始文档"
-    items:
-      - text: "两套相机方案对比 · 数据契约 · P0–P5 计划"
-        link: "/rk3588-multi-sensor-sync/docs/camera-schemes.html"
-      - text: "参考硬件拓扑（可勾选模块、调帧率与曝光）"
-        link: "/rk3588-multi-sensor-sync/docs/hardware-topology.html"
-      - text: "多模块同步与时序 · 交互时间轴（60 秒到 10 毫秒连续缩放）"
-        link: "/rk3588-multi-sensor-sync/docs/timeline-interactive.html"
 
   - type: closing
     tagline: "同步精度买不来，也补不回来。它只能在设计的第一天被决定。"
