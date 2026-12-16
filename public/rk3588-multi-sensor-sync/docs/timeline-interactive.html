@@ -713,7 +713,7 @@
   </div>
 
   <div class="module-panel" id="module-panel">
-    <div class="module-head"><strong>可选模块</strong><span>勾选启用；速率可调；同步方式手动选，默认 PTP，硬同步优先。相机/IMU 为基线，始终显示。LiDAR 分机械/半固态/固态；毫米波 Radar 通常只分机械旋转/固态，半固态不是标准分类。</span></div>
+    <div class="module-head"><strong>可选模块</strong><span>勾选启用；速率可调；同步方式手动选，默认 PTP，硬同步优先。相机/IMU 为基线，始终显示。ToF 用积分/帧窗口；LiDAR 分机械/半固态/固态；毫米波 Radar 通常只分机械旋转/固态，半固态不是标准分类。</span></div>
     <div class="module-rows">
       <div class="module-row">
         <label><input type="checkbox" data-module="lidar_rot"> LiDAR 机械</label>
@@ -760,6 +760,15 @@
         </select>
         <span class="module-badge hard" data-badge="radar_solid">PTP · hard</span>
       </div>
+      <div class="module-row">
+        <label><input type="checkbox" data-module="tof"> ToF 相机</label>
+        <input type="number" data-rate="tof" value="30" min="1" max="100" step="1" aria-label="ToF 相机速率 Hz">
+        <span>Hz</span>
+        <select data-sync="tof" aria-label="ToF 相机同步方式">
+          <option value="ptp">PTP / gPTP</option><option value="pps">PPS + UTC</option><option value="trigger">外部触发</option><option value="free">自由运行</option>
+        </select>
+        <span class="module-badge hard" data-badge="tof">PTP · hard</span>
+      </div>
     </div>
   </div>
 
@@ -770,98 +779,9 @@
     <span class="imu-note" id="imu-mode-note">A：无 FSYNC，按 ODR/FIFO 重建样本；B：FSYNC 相位锚定（首样本延迟 0.5 ms 示例）。</span>
   </div>
 
-  <div class="stage">
-    <svg id="timeline" viewBox="0 0 1200 700" role="img" tabindex="0" aria-label="可缩放硬件时间轴：PPS、PWM、曝光、readout、IMU 与主机诊断；方向键平移，+/- 缩放">
-      <g id="lane-bg"></g>
-      <g id="grid"></g>
-      <g id="axis"></g>
-      <g id="labels"></g>
-      <g id="data"></g>
-      <g id="cursor"></g>
-    </svg>
-    <div class="hint">
-      <span>时间轴 0–60 s（无负轴） · 悬停/点击标记看事件归属与时间戳来源 · 滚轮缩放 · 拖拽平移 · 双指横移平移 · 双指上下缩放（慢）</span>
-      <span>横轴单位：<code id="unit-label">s</code></span>
-    </div>
-  </div>
-
-  <div class="event-inspector" id="event-inspector" role="status" aria-live="polite">悬停/点击图中标记：显示事件名、所属模块、时刻和时间戳来源。</div>
-
-  <div class="overview-wrap">
-    <span class="overview-label">0–60 s 总览 · 拖动导航</span>
-    <svg id="overview" viewBox="0 0 1200 122" role="img" tabindex="0" aria-label="0 到 60 秒全量总览；方向键移动视窗"></svg>
-  </div>
-
-  <div class="stats" id="stats"></div>
-
-  <section class="legend" aria-labelledby="legend-title">
-    <h2 id="legend-title">图例</h2>
-    <p>横轴是绝对时间 <b>0–60 s</b>；<b>1T / 2T</b> 只是当前视窗，下面总览条始终显示完整 60 s。图例里的 60/1800/14400 是总览的 60 s 数量；1T 视窗只显示对应的一小段（通常 1 个 PPS、1 个 PWM、约 8 个 IMU 样本）。所有 lane 共用同一个 <code>x(t)</code>，同一垂直位置就是同一时刻。</p>
-    <div class="legend-grid">
-      <div class="lg"><span class="lg-key k-tick"></span><div><b>PPS · 1 Hz</b><span>绝对秒参考，不是相机触发。60 s 总览内 60 个；1T 视窗通常只有 1 个。</span></div></div>
-      <div class="lg"><span class="lg-key k-line-blue"></span><div><b>MCU / FPGA</b><span>硬件域：PWM latch、SoE；可选 IMU DRDY / FS/FE 捕获。</span></div></div>
-      <div class="lg"><span class="lg-key k-line-teal"></span><div><b>PWM / trigger</b><span>周期脉冲；上升沿 = trigger_ts。60 s 总览按当前 fps 聚合，1T 视窗内 1 个。</span></div></div>
-      <div class="lg"><span class="lg-key k-band-teal"></span><div><b>Exposure / SoE</b><span>曝光窗口；SoE 是曝光起点，t_cam 是曝光中点（全局）。1T 内 1 个，总览为聚合带。</span></div></div>
-      <div class="lg"><span class="lg-key k-band-amber"></span><div><b>Sensor readout · G / R</b><span>G=全局快门，R=卷帘快门；两者读出终点不同。</span></div></div>
-      <div class="lg"><span class="lg-key k-tick-amber"></span><div><b>IMU · 240 Hz</b><span>每条竖线 = 一个样本；不是 DRDY/读取时刻。60 s 总览内 14400 个，1T 内约 8 个。</span></div></div>
-      <div class="lg"><span class="lg-key k-diamond"></span><div><b>RK3588</b><span>FS/FE 硬件可选；VB2 和软件 ktime 只做诊断。</span></div></div>
-      <div class="lg"><span class="lg-key k-band-teal"></span><span class="lg-key k-band-amber"></span><div><b>可选模块 · LiDAR / Radar</b><span>勾选后出现在主图下方；速率与同步方式可调，Free-run 标红为软同步。</span></div></div>
-    </div>
-    <div class="legend-sub">符号</div>
-    <div class="symbol-grid">
-      <div class="lg"><span class="lg-key k-diamond"></span><div><b>实心菱形</b><span>硬件锁存/触发事件，例如 trigger_ts、vb2_ts。</span></div></div>
-      <div class="lg"><span class="lg-key k-open"></span><div><b>空心菱形</b><span>可选硬件 FS/FE；引脚未引出时不存在。</span></div></div>
-      <div class="lg"><span class="lg-key k-band-teal"></span><div><b>青色带</b><span>全局读出或参考/触发相关窗口。</span></div></div>
-      <div class="lg"><span class="lg-key k-band-amber"></span><div><b>琥珀带</b><span>卷帘读出或 IMU 相关窗口。</span></div></div>
-      <div class="lg"><span class="lg-key k-dash"></span><div><b>蓝色虚线</b><span>t_cam 目标时刻；IMU 在相邻样本间插值到 t_cam。</span></div></div>
-      <div class="lg"><span class="lg-key k-line-teal"></span><div><b>实线/竖线</b><span>时间轴、数据窗口或样本时刻；同一 x 即同一时刻。</span></div></div>
-    </div>
-    <div class="legend-sub">缩写</div>
-    <dl class="glossary">
-      <dt>外参 T_cam_sensor</dt><dd>两个传感器之间的安装位姿（旋转 + 平移），如 T_cam_radar 或 T_cam_lidar；Radar 与 LiDAR 各自标定，不能混用。</dd>
-      <dt>内参 K</dt><dd>相机焦距、主点、畸变参数；把相机坐标系中的 3D 点变成像素。</dd>
-      <dt>投影</dt><dd>用外参把Radar/LiDAR 点变到相机坐标，再用内参变成图像像素或 BEV 坐标。</dd>
-      <dt>关联</dt><dd>决定哪个 Radar/LiDAR 点对应哪个图像目标、bbox、像素或 track；不是投影本身。</dd>
-      <dt>T</dt><dd>帧周期；1T 表示一个完整帧窗口。</dd>
-      <dt>T_exp</dt><dd>曝光时间，AE/手动可调；不是 readout。</dd>
-      <dt>φ</dt><dd>PPS 到 PWM 上升沿的配置 offset，不是 sensor delay。</dd>
-      <dt>duty</dt><dd>T_high / T_pwm；高电平占周期的比例。</dd>
-      <dt>SoE</dt><dd>Start of Exposure，曝光起点。</dd>
-      <dt>FS / FE</dt><dd>主机帧开始/结束，不是曝光起止。</dd>
-      <dt>DRDY / FIFO</dt><dd>IMU 数据就绪/缓冲；不是采样时刻。</dd>
-      <dt>ODR</dt><dd>IMU 输出数据率。</dd>
-      <dt>Doppler v_r</dt><dd>雷达测到的径向速度：目标相对雷达沿视线方向的速度分量，不是完整速度；静止目标在自车运动时也可能有非零 Doppler。</dd>
-      <dt>PHC / RTC</dt><dd>网卡 PTP 硬件时钟 / 实时时钟。</dd>
-      <dt>VB2</dt><dd>V4L2 videobuf2，buffer 完成时间，只做诊断。</dd>
-    </dl>
-  </section>
-
-  <section class="model">
-    <h2>先建立模型，再画图</h2>
-    <p>坐标不是手工摆的：先由下面的关系算出事件时刻，再映射到同一个横轴 <code>x(t)</code>。PPS 是 1 Hz 参考；PHC 是连续计数器，不用 5 ms 刻度表示。</p>
-    <div class="formulas">
-      <div><b>T_pps</b> = 1000 / f_pps = 1000 ms</div>
-      <div><b>T_frame</b> = 1000 / f_frame = <span id="formula-tframe">33.333</span> ms</div>
-      <div><b>T_imu</b> = 1000 / f_imu = 4.167 ms</div>
-      <div><b>t_pwm</b> = t_pps + φ（φ 示例 2.0 ms）</div>
-      <div><b>trigger_ts</b> = t_pwm</div>
-      <div><b>exp_start</b> = t_pwm + t_sensor_delay</div>
-      <div><b>exp_end</b> = exp_start + T_exp</div>
-      <div><b>t_cam</b> = exp_start + T_exp / 2</div>
-      <div><b>ref_mid</b> = exp_start + (rows/2)·t_line + T_exp/2</div>
-      <div><b>fs_hw</b> = readout_start（仅 FS 引脚可锁存时）</div>
-      <div><b>fe_hw_G</b> = readout_start + T_read_global</div>
-      <div><b>fe_hw_R</b> = exp_start + row_sweep + T_exp</div>
-      <div><b>fs_sw / fe_sw</b> = fs_hw/fe_hw + ISR latency（诊断）</div>
-      <div><b>vb2_ts</b> = fe_sw + 0.05 ms</div>
-    </div>
-    <div class="note">φ 是触发板配置的 PPS→PWM 相位偏移（PWM offset），图中取 2.0 ms 示例；<code>T_exp</code> 也会随 AE/光照变化，5.0 ms 只是示例，实际逐帧记录。它不是 <code>t_sensor_delay</code>，也不是占空比。PWM 未与 PPS 锁相时 φ 会漂移，不能视为常数。<br><br><strong>FS/FE 是主机帧边界：</strong>FS 在首帧数据/读出开始后，FE 在最后读出结束后，不是曝光结束。全局和卷帘的读出时间不同：全局是 <code>readout_start + T_read_global</code>，卷帘是 <code>exp_start + row_sweep + T_exp</code>，不应使用同一个 readout 终点。<br><br><strong>IMU：</strong>每条竖线是一个样本时刻，不是 DRDY/读取时刻；<code>t_cam</code> 落在两个样本之间时用插值，采用相邻样本插值，而非最近邻。FSYNC 只对齐相位/打标签，不是“在 FSYNC 时刻采一个样”。<br><br><strong>硬件 vs 软件：</strong>只有 FS/FE 引脚接到 MCU/FPGA 的同一 PHC/RTC/GPS 计数器，才得到 <code>fs_hw/fe_hw</code>。RK3588 RKCIF/RKISP 的 FS/FE 中断只提供 ktime；<code>fs_sw/fe_sw</code> 仅诊断，不参与对齐。没有引出 FS/FE 时，直接不记录它们。模型断言：单帧 33.3 ms 窗口内 PPS 恰好 1 个沿、PWM 恰好 1 个；60 s 窗口内 PPS 恰好 60 个。统计区间按半开 <code>[t0,t1)</code>，所以 1 s 视窗内 t=0 的 PPS 算 1 个、t=1000 ms 的下一个不算。缩放只改视窗，不改事件时刻。</div>
-
-  </section>
-
   <section class="fusion" id="fusion">
     <div class="sec-head"><span class="sec-num">F</span><h2>从时间同步到数据融合</h2></div>
-    <p>时间同步只保证时间戳可比；融合还要做参考时刻选择、IMU 插值/预积分、运动补偿、空间投影和数据关联。下面的例子用 Camera 30 fps、Radar 20 Hz、IMU 240 Hz，LiDAR 作为可选模块。</p>
+    <p>时间同步只保证时间戳可比；融合还要做参考时刻选择、IMU 插值/预积分、运动补偿、空间投影和数据关联。下面的例子用 Camera 30 fps、ToF 30 fps、Radar 20 Hz、IMU 240 Hz，LiDAR 作为可选模块。</p>
     <div class="fusion-note"><strong>术语约定：</strong>LiDAR = 激光雷达（905/1550 nm 光）；Radar = 毫米波雷达（24/60/77/79 GHz 无线电）。两者物理介质和点云语义不同，本页不把 LiDAR 统称为 Radar。</div>
     <div class="demo-flow-section" id="sync-flow-demo">
       <h3>动态演示：时间流 / 信号流 / 数据流</h3>
@@ -945,6 +865,16 @@
         <line x1="200" y1="494" x2="1160" y2="494" stroke="#D6E0DB" stroke-width="1"/>
         <line x1="200" y1="542" x2="1160" y2="542" stroke="#D6E0DB" stroke-width="1"/>
         <line x1="200" y1="590" x2="1160" y2="590" stroke="#D6E0DB" stroke-width="1"/>
+        <text x="24" y="614" font-size="10.5" font-weight="700">ToF frame</text>
+        <line x1="200" y1="614" x2="1160" y2="614" stroke="#D6E0DB" stroke-width="1"/>
+        <line x1="200" y1="614" x2="802.0" y2="614" stroke="#2B5E8C" stroke-width="1.4" marker-end="url(#fa)"/>
+        <g class="flow-packet" data-move data-start="0.2" data-end="22.0" data-x0="205.5" data-x1="802.0" data-y="614" transform="translate(802.0 614)">
+          <circle r="5" fill="#2B5E8C" stroke="#fff" stroke-width="1"/>
+        </g>
+        <g data-reveal="22.0">
+          <rect x="802" y="600" width="150" height="28" rx="5" fill="#E1EBF4" stroke="#2B5E8C"/>
+          <text x="809" y="618" font-size="8.5" fill="#2B5E8C">ToF frame @22.0（示意）</text>
+        </g>
         <line x1="200" y1="638" x2="1160" y2="638" stroke="#D6E0DB" stroke-width="1"/>
         <line x1="200" y1="668" x2="1160" y2="668" stroke="#D6E0DB" stroke-width="1"/>
         <line x1="200" y1="706" x2="1160" y2="706" stroke="#D6E0DB" stroke-width="1"/>
@@ -1107,11 +1037,12 @@
           <div class="demo-kv"><span>frame_seq</span><b id="flow-seq">42</b></div>
           <div class="demo-kv"><span>sync</span><b id="flow-sync">locked</b></div>
           <div class="demo-kv"><span>IMU</span><b id="flow-imu">4.667 / 8.833</b></div>
-          <div class="demo-kv"><span>LiDAR/Radar</span><b id="flow-ext">20.0 / 25.0</b></div>
-          <div class="note-mini">全局快门示例：t_cam 取曝光中点；LiDAR/Radar 数据到 t_cam 需运动补偿。FS/FE 是帧边界，不是曝光起止；FS/FE、SoE 为可选硬件锁存，时间数值仅作示例。</div>
+          <div class="demo-kv"><span>ToF/LiDAR</span><b id="flow-tof">22.0 / 20.0</b></div>
+          <div class="demo-kv"><span>Radar</span><b id="flow-ext">25.0</b></div>
+          <div class="note-mini">全局快门示例：t_cam 取曝光中点；ToF 用积分/帧中点，LiDAR 用 point_time；两者与 Radar 一样，需运动补偿到 t_cam。FS/FE 是帧边界，不是曝光起止；时间数值仅作示例。</div>
         </aside>
       </div>
-      <div class="demo-caption" id="flow-caption" aria-live="polite">静态：横轴是时间，不是物理距离。时间流（PPS/PHC/PTP）、信号流（PWM/曝光/SoE/DRDY）和数据流（timestamp/MIPI/IMU/LiDAR/Radar）全部展开。点击播放后按 0–35 ms 推进。</div>
+      <div class="demo-caption" id="flow-caption" aria-live="polite">静态：横轴是时间，不是物理距离。时间流（PPS/PHC/PTP）、信号流（PWM/曝光/SoE/DRDY）和数据流（timestamp/MIPI/ToF/IMU/LiDAR/Radar）全部展开。点击播放后按 0–35 ms 推进。</div>
     
     </div>
 
@@ -1272,20 +1203,21 @@
         </svg>
       </div>
     </div>
-    <div class="scene-note"><strong>图示为示意场景，非实测数据：</strong>本例按全局快门，并将行人设为静止，用于演示自车运动补偿；自车 2 m/s，t_cam=104.9 ms，t_r=120 ms，时间差 15.1 ms，自车位移约 3.0 cm；图中偏移为可视化放大。Radar scan 50 ms 跨约 1.5 个 30 fps 相机帧，同一 scan 可复用给 frame #3 和 frame #4；右图空心琥珀 = 原始 Radar 点 @t_r，实心红 = 自车补偿后 @t_cam；本数值例同时给出 Radar 和 LiDAR 两条路径；Radar 用 p_radar/T_wr/t_r，LiDAR 用 p_lidar/T_wl/t_l，变量和外参不混用；只补偿自车运动，动态目标还需要 Doppler/目标跟踪。</div>
+    <div class="scene-note"><strong>图示为示意场景，非实测数据；ToF 用积分/帧中点，LiDAR 用 point_time：</strong>本例按全局快门，并将行人设为静止，用于演示自车运动补偿；自车 2 m/s，t_cam=104.9 ms，t_r=120 ms，时间差 15.1 ms，自车位移约 3.0 cm；图中偏移为可视化放大。Radar scan 50 ms 跨约 1.5 个 30 fps 相机帧，同一 scan 可复用给 frame #3 和 frame #4；右图空心琥珀 = 原始 Radar 点 @t_r，实心红 = 自车补偿后 @t_cam；本数值例同时给出 Radar 和 LiDAR 两条路径；Radar 用 p_radar/T_wr/t_r，LiDAR 用 p_lidar/T_wl/t_l，变量和外参不混用；只补偿自车运动，动态目标还需要 Doppler/目标跟踪。</div>
 
     <div class="fusion-flow">
-      <div class="flow-step"><b>1</b><strong>原始缓冲</strong><span>相机帧、Radar scan/point、IMU 样本、LiDAR 点云；全部带硬件时间戳/区间。</span></div>
+      <div class="flow-step"><b>1</b><strong>原始缓冲</strong><span>相机帧、ToF 帧、Radar scan/point、IMU 样本、LiDAR 点云；全部带硬件时间戳/区间。</span></div>
       <div class="flow-step"><b>2</b><strong>选 t_ref</strong><span>通常取相机曝光中点 t_cam；卷帘用参考行中点。</span></div>
-      <div class="flow-step"><b>3</b><strong>IMU 插值</strong><span>在 t_cam、Radar 点 t_r、LiDAR 点 t_l 上插值/预积分，得到运动。</span></div>
-      <div class="flow-step"><b>4</b><strong>运动补偿</strong><span>把 Radar/LiDAR 点从自己的采样时刻变换到 t_ref。</span></div>
-      <div class="flow-step"><b>5</b><strong>投影与关联</strong><span>用外参投到图像/BEV，做 Radar/LiDAR-图像-点云关联。</span></div>
+      <div class="flow-step"><b>3</b><strong>IMU 插值</strong><span>在 t_cam、ToF 帧 t_tof、Radar 点 t_r、LiDAR 点 t_l 上插值/预积分，得到运动。</span></div>
+      <div class="flow-step"><b>4</b><strong>运动补偿</strong><span>把 ToF、Radar、LiDAR 点从自己的采样时刻变换到 t_ref。</span></div>
+      <div class="flow-step"><b>5</b><strong>投影与关联</strong><span>用外参投到图像/BEV，做 ToF/Radar/LiDAR-图像-点云关联。</span></div>
       <div class="flow-step"><b>6</b><strong>融合与 QA</strong><span>早期/特征级/晚期融合；输出带 t_ref、sync_status 和有效性。</span></div>
     </div>
 
-    <h3>工程例子：Radar 20 Hz + LiDAR 10 Hz 共用 Camera 参考时刻</h3>
+    <h3>工程例子：ToF 30 fps + Radar 20 Hz + LiDAR 10 Hz 共用 Camera 参考时刻</h3>
     <div class="fusion-cards">
       <div class="fusion-card"><b>Camera · 30 fps</b><span>frame #3（0-based）：曝光 102.4–107.4 ms，<b>t_cam=104.9 ms</b><br>frame #4：曝光 135.7–140.7 ms，<b>t_cam=138.2 ms</b><br><span>同一 radar scan 复用给 #3/#4；本例按全局快门；卷帘用 ref_mid</span></span></div>
+      <div class="fusion-card"><b>ToF · 30 fps</b><span>积分窗口 [100, 108] ms；中点 t_tof=104.0 ms<br>按积分/帧窗口与 t_cam 对齐；若有点/chirp 时间，使用逐点时间<br>用 T_cw(t_cam) · T_wt(t_tof) · p_tof(t_tof) 做运动补偿</span></div>
       <div class="fusion-card"><b>Radar · 20 Hz</b><span>scan #2：[100, 150] ms<br>scan 中点 125.0 ms<br>某点 <b>t_r = 120.0 ms</b><br><span>同一 scan 可复用给 frame #3/#4</span></span></div>
       <div class="fusion-card"><b>IMU · 240 Hz</b><span>融合数值示例按 A（ODR/FIFO）<br>t_cam #3 两侧：104.667 / 108.833 ms<br>t_cam #4 两侧：138.0 / 142.167 ms<br>t_r 两侧：117.167 / 121.333 ms<br>α_cam=0.056，α_r=0.680</span></div>
       <div class="fusion-card"><b>LiDAR · 10 Hz <span class="tag">点云示例</span></b><span>scan：[100, 200] ms，mid=150 ms<br>某点 <b>t_l=130 ms</b>；IMU 两侧 129.667/133.833 ms，α_l=0.080<br>机械/半固态逐点或逐行时间，固态用积分/帧窗口<br><span>与 Radar 并行使用；t_cam #3/#4 都在 scan 内</span></span></div>
@@ -1343,6 +1275,10 @@ t_r   = 120.0 ms          # Radar（毫米波雷达）某点的采样时刻
 α_r   = (120.0 - 117.167) / (121.333 - 117.167) = 0.680
 α_l   = (130.0 - 129.667) / (133.833 - 129.667) = 0.080
 
+# ToF 路径
+p_cam,3_tof = T_cw(104.9) · T_wt(104.0) · p_tof(104.0)
+# T_wt(t_tof) = T_world_ego(t_tof) · T_ego_tof；ToF 帧中点为 104.0 ms
+
 # Radar（毫米波雷达）路径
 p_cam,3 = T_cw(104.9) · T_wr(120.0) · p_radar(120.0)
 p_cam,4 = T_cw(138.2) · T_wr(120.0) · p_radar(120.0)
@@ -1368,16 +1304,108 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
         <thead><tr><th scope="col">数据</th><th scope="col">必须记录</th><th scope="col">用途</th></tr></thead>
         <tbody>
           <tr><td>Camera frame</td><td><code>frame_id, exposure_start/end, t_cam, pose, K</code></td><td>参考时刻、投影、运动补偿</td></tr>
+          <tr><td>ToF</td><td><code>frame_id, frame_start/end, t_tof, depth/xyz</code></td><td>积分/帧窗口；按 t_tof 对齐 t_cam，再做投影/关联</td></tr>
           <tr><td>Radar</td><td><code>scan_id, scan_start/end, point_time, xyz, Doppler</code></td><td>逐点运动补偿、投影、关联</td></tr>
           <tr><td>IMU</td><td><code>t_i, gyro, acc</code></td><td>插值、预积分、去畸变</td></tr>
           <tr><td>LiDAR（可选）</td><td><code>scan_id, scan_start/end, point_time, xyz, intensity</code></td><td>几何/点云融合；机械/半固态记录逐点/逐行时间，固态记录积分/帧窗口</td></tr>
-          <tr><td>标定/同步</td><td><code>T_cam_radar, T_cam_lidar, Δt, phc_id, ptp_offset, sync_status</code></td><td>投影、时间偏移、有效性判断</td></tr>
+          <tr><td>标定/同步</td><td><code>T_cam_tof, T_cam_radar, T_cam_lidar, Δt, phc_id, ptp_offset, sync_status</code></td><td>投影、时间偏移、有效性判断</td></tr>
         </tbody>
       </table>
     </div>
 
     <div class="fusion-note"><strong>采样率差异本身不构成丢弃数据的理由：</strong>一个 Radar scan 可以对多个相机帧，一个相机帧也可以对多个 Radar scan；只有同步失锁、时间不确定度超阈值、视场不重叠、遮挡或标定失效时才丢弃/降权。相机无法通过插值恢复某一时刻的真实曝光；可以插值位姿/特征，或提高帧率、使用事件相机，但不能将合成帧作为原始测量。</div>
   </section>
+
+
+  <div class="stage">
+    <svg id="timeline" viewBox="0 0 1200 700" role="img" tabindex="0" aria-label="可缩放硬件时间轴：PPS、PWM、曝光、readout、IMU 与主机诊断；方向键平移，+/- 缩放">
+      <g id="lane-bg"></g>
+      <g id="grid"></g>
+      <g id="axis"></g>
+      <g id="labels"></g>
+      <g id="data"></g>
+      <g id="cursor"></g>
+    </svg>
+    <div class="hint">
+      <span>时间轴 0–60 s（无负轴） · 悬停/点击标记看事件归属与时间戳来源 · 滚轮缩放 · 拖拽平移 · 双指横移平移 · 双指上下缩放（慢）</span>
+      <span>横轴单位：<code id="unit-label">s</code></span>
+    </div>
+  </div>
+
+  <div class="event-inspector" id="event-inspector" role="status" aria-live="polite">悬停/点击图中标记：显示事件名、所属模块、时刻和时间戳来源。</div>
+
+  <div class="overview-wrap">
+    <span class="overview-label">0–60 s 总览 · 拖动导航</span>
+    <svg id="overview" viewBox="0 0 1200 122" role="img" tabindex="0" aria-label="0 到 60 秒全量总览；方向键移动视窗"></svg>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <section class="legend" aria-labelledby="legend-title">
+    <h2 id="legend-title">图例</h2>
+    <p>横轴是绝对时间 <b>0–60 s</b>；<b>1T / 2T</b> 只是当前视窗，下面总览条始终显示完整 60 s。图例里的 60/1800/14400 是总览的 60 s 数量；1T 视窗只显示对应的一小段（通常 1 个 PPS、1 个 PWM、约 8 个 IMU 样本）。所有 lane 共用同一个 <code>x(t)</code>，同一垂直位置就是同一时刻。</p>
+    <div class="legend-grid">
+      <div class="lg"><span class="lg-key k-tick"></span><div><b>PPS · 1 Hz</b><span>绝对秒参考，不是相机触发。60 s 总览内 60 个；1T 视窗通常只有 1 个。</span></div></div>
+      <div class="lg"><span class="lg-key k-line-blue"></span><div><b>MCU / FPGA</b><span>硬件域：PWM latch、SoE；可选 IMU DRDY / FS/FE 捕获。</span></div></div>
+      <div class="lg"><span class="lg-key k-line-teal"></span><div><b>PWM / trigger</b><span>周期脉冲；上升沿 = trigger_ts。60 s 总览按当前 fps 聚合，1T 视窗内 1 个。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-teal"></span><div><b>Exposure / SoE</b><span>曝光窗口；SoE 是曝光起点，t_cam 是曝光中点（全局）。1T 内 1 个，总览为聚合带。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-amber"></span><div><b>Sensor readout · G / R</b><span>G=全局快门，R=卷帘快门；两者读出终点不同。</span></div></div>
+      <div class="lg"><span class="lg-key k-tick-amber"></span><div><b>IMU · 240 Hz</b><span>每条竖线 = 一个样本；不是 DRDY/读取时刻。60 s 总览内 14400 个，1T 内约 8 个。</span></div></div>
+      <div class="lg"><span class="lg-key k-diamond"></span><div><b>RK3588</b><span>FS/FE 硬件可选；VB2 和软件 ktime 只做诊断。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-teal"></span><span class="lg-key k-band-amber"></span><div><b>可选模块 · LiDAR / Radar</b><span>勾选后出现在主图下方；速率与同步方式可调，Free-run 标红为软同步。</span></div></div>
+    </div>
+    <div class="legend-sub">符号</div>
+    <div class="symbol-grid">
+      <div class="lg"><span class="lg-key k-diamond"></span><div><b>实心菱形</b><span>硬件锁存/触发事件，例如 trigger_ts、vb2_ts。</span></div></div>
+      <div class="lg"><span class="lg-key k-open"></span><div><b>空心菱形</b><span>可选硬件 FS/FE；引脚未引出时不存在。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-teal"></span><div><b>青色带</b><span>全局读出或参考/触发相关窗口。</span></div></div>
+      <div class="lg"><span class="lg-key k-band-amber"></span><div><b>琥珀带</b><span>卷帘读出或 IMU 相关窗口。</span></div></div>
+      <div class="lg"><span class="lg-key k-dash"></span><div><b>蓝色虚线</b><span>t_cam 目标时刻；IMU 在相邻样本间插值到 t_cam。</span></div></div>
+      <div class="lg"><span class="lg-key k-line-teal"></span><div><b>实线/竖线</b><span>时间轴、数据窗口或样本时刻；同一 x 即同一时刻。</span></div></div>
+    </div>
+    <div class="legend-sub">缩写</div>
+    <dl class="glossary">
+      <dt>外参 T_cam_sensor</dt><dd>两个传感器之间的安装位姿（旋转 + 平移），如 T_cam_radar 或 T_cam_lidar；Radar 与 LiDAR 各自标定，不能混用。</dd>
+      <dt>内参 K</dt><dd>相机焦距、主点、畸变参数；把相机坐标系中的 3D 点变成像素。</dd>
+      <dt>投影</dt><dd>用外参把Radar/LiDAR 点变到相机坐标，再用内参变成图像像素或 BEV 坐标。</dd>
+      <dt>关联</dt><dd>决定哪个 Radar/LiDAR 点对应哪个图像目标、bbox、像素或 track；不是投影本身。</dd>
+      <dt>T</dt><dd>帧周期；1T 表示一个完整帧窗口。</dd>
+      <dt>T_exp</dt><dd>曝光时间，AE/手动可调；不是 readout。</dd>
+      <dt>φ</dt><dd>PPS 到 PWM 上升沿的配置 offset，不是 sensor delay。</dd>
+      <dt>duty</dt><dd>T_high / T_pwm；高电平占周期的比例。</dd>
+      <dt>SoE</dt><dd>Start of Exposure，曝光起点。</dd>
+      <dt>FS / FE</dt><dd>主机帧开始/结束，不是曝光起止。</dd>
+      <dt>DRDY / FIFO</dt><dd>IMU 数据就绪/缓冲；不是采样时刻。</dd>
+      <dt>ODR</dt><dd>IMU 输出数据率。</dd>
+      <dt>Doppler v_r</dt><dd>雷达测到的径向速度：目标相对雷达沿视线方向的速度分量，不是完整速度；静止目标在自车运动时也可能有非零 Doppler。</dd>
+      <dt>PHC / RTC</dt><dd>网卡 PTP 硬件时钟 / 实时时钟。</dd>
+      <dt>VB2</dt><dd>V4L2 videobuf2，buffer 完成时间，只做诊断。</dd>
+    </dl>
+  </section>
+
+  <section class="model">
+    <h2>先建立模型，再画图</h2>
+    <p>坐标不是手工摆的：先由下面的关系算出事件时刻，再映射到同一个横轴 <code>x(t)</code>。PPS 是 1 Hz 参考；PHC 是连续计数器，不用 5 ms 刻度表示。</p>
+    <div class="formulas">
+      <div><b>T_pps</b> = 1000 / f_pps = 1000 ms</div>
+      <div><b>T_frame</b> = 1000 / f_frame = <span id="formula-tframe">33.333</span> ms</div>
+      <div><b>T_imu</b> = 1000 / f_imu = 4.167 ms</div>
+      <div><b>t_pwm</b> = t_pps + φ（φ 示例 2.0 ms）</div>
+      <div><b>trigger_ts</b> = t_pwm</div>
+      <div><b>exp_start</b> = t_pwm + t_sensor_delay</div>
+      <div><b>exp_end</b> = exp_start + T_exp</div>
+      <div><b>t_cam</b> = exp_start + T_exp / 2</div>
+      <div><b>ref_mid</b> = exp_start + (rows/2)·t_line + T_exp/2</div>
+      <div><b>fs_hw</b> = readout_start（仅 FS 引脚可锁存时）</div>
+      <div><b>fe_hw_G</b> = readout_start + T_read_global</div>
+      <div><b>fe_hw_R</b> = exp_start + row_sweep + T_exp</div>
+      <div><b>fs_sw / fe_sw</b> = fs_hw/fe_hw + ISR latency（诊断）</div>
+      <div><b>vb2_ts</b> = fe_sw + 0.05 ms</div>
+    </div>
+    <div class="note">φ 是触发板配置的 PPS→PWM 相位偏移（PWM offset），图中取 2.0 ms 示例；<code>T_exp</code> 也会随 AE/光照变化，5.0 ms 只是示例，实际逐帧记录。它不是 <code>t_sensor_delay</code>，也不是占空比。PWM 未与 PPS 锁相时 φ 会漂移，不能视为常数。<br><br><strong>FS/FE 是主机帧边界：</strong>FS 在首帧数据/读出开始后，FE 在最后读出结束后，不是曝光结束。全局和卷帘的读出时间不同：全局是 <code>readout_start + T_read_global</code>，卷帘是 <code>exp_start + row_sweep + T_exp</code>，不应使用同一个 readout 终点。<br><br><strong>IMU：</strong>每条竖线是一个样本时刻，不是 DRDY/读取时刻；<code>t_cam</code> 落在两个样本之间时用插值，采用相邻样本插值，而非最近邻。FSYNC 只对齐相位/打标签，不是“在 FSYNC 时刻采一个样”。<br><br><strong>硬件 vs 软件：</strong>只有 FS/FE 引脚接到 MCU/FPGA 的同一 PHC/RTC/GPS 计数器，才得到 <code>fs_hw/fe_hw</code>。RK3588 RKCIF/RKISP 的 FS/FE 中断只提供 ktime；<code>fs_sw/fe_sw</code> 仅诊断，不参与对齐。没有引出 FS/FE 时，直接不记录它们。模型断言：单帧 33.3 ms 窗口内 PPS 恰好 1 个沿、PWM 恰好 1 个；60 s 窗口内 PPS 恰好 60 个。统计区间按半开 <code>[t0,t1)</code>，所以 1 s 视窗内 t=0 的 PPS 算 1 个、t=1000 ms 的下一个不算。缩放只改视窗，不改事件时刻。</div>
+
+  </section>
+
 
 </div>
 
@@ -1446,7 +1474,8 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
     lidar_semi:  { label: "LiDAR 半固态", rate: 10, sync: "ptp", kind: "semi",   color: COLORS.teal, selected: false },
     lidar_solid: { label: "LiDAR 固态", rate: 10, sync: "ptp", kind: "solid",  color: COLORS.teal, selected: false },
     radar_rot:   { label: "Radar 机械旋转", rate: 20, sync: "ptp", kind: "rotary", color: COLORS.amber, selected: false },
-    radar_solid: { label: "Radar 固态（MIMO）", rate: 20, sync: "ptp", kind: "solid",  color: COLORS.amber, selected: false }
+    radar_solid: { label: "Radar 固态（MIMO）", rate: 20, sync: "ptp", kind: "solid",  color: COLORS.amber, selected: false },
+    tof:         { label: "ToF 相机", rate: 30, sync: "ptp", kind: "tof", color: COLORS.blue, selected: false }
   };
   const SYNC_LABELS = { ptp: "PTP / gPTP", pps: "PPS + UTC", trigger: "外部触发", free: "自由运行" };
   function syncHard(mode) { return mode !== "free"; }
@@ -1773,6 +1802,19 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
         }));
       }
 
+      // ToF/LiDAR 对齐：标记把该模块的采样/积分区间对齐到相机 t_cam。
+      const ref = frameEvents(framesTouchingView().n0);
+      const tRef = ref.tCam;
+      if (tRef >= start && tRef <= end) {
+        const tr = x(tRef);
+        append(gData, el("line", {
+          x1: tr, y1: lane.y - 22, x2: tr, y2: lane.y + 22,
+          stroke: COLORS.blue, "stroke-width": 1.1, "stroke-dasharray": "3 3"
+        }));
+        addEventPoint(tr, lane.y, "对齐到 t_cam", def.label, fmtTime(tRef),
+          def.kind === "tof" ? "ToF 用积分/帧中点；与 t_cam 对齐后做运动补偿" : "LiDAR 按 point_time 对齐，再经 IMU/里程计运动补偿", COLORS.blue);
+      }
+
       // Timestamp marker at scan/frame start.
       if (start >= view.t0 && start <= view.t1) {
         const xx = x(start);
@@ -1948,11 +1990,16 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
         }
       }
       if (fp >= 80) {
-        const e = frameEvents(n0);
-        append(gData, el("text", {
-          x: x(e.tCam) + 5, y: lane.y - 20, "font-size": 9.5, fill: COLORS.blue,
-          "font-family": "var(--mono)", "font-weight": 600
-        }, "t_cam = exp_start + T_exp/2"));
+        // 候选范围多取一帧时，不能把视窗外帧的说明文字画到画布外。
+        for (let n = n0; n <= n1; n++) {
+          const e = frameEvents(n);
+          if (e.tCam < view.t0 || e.tCam > view.t1) continue;
+          append(gData, el("text", {
+            x: x(e.tCam) + 5, y: lane.y - 20, "font-size": 9.5, fill: COLORS.blue,
+            "font-family": "var(--mono)", "font-weight": 600
+          }, "t_cam = exp_start + T_exp/2"));
+          break;
+        }
       }
     } else {
       const duty = (MODEL.t_exp_ms / T_FRAME * 100).toFixed(1);
@@ -2614,6 +2661,7 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
     const syncEl = document.getElementById("flow-sync");
     const imuEl = document.getElementById("flow-imu");
     const extEl = document.getElementById("flow-ext");
+    const tofEl = document.getElementById("flow-tof");
     const seeks = [...document.querySelectorAll(".flow-seek")];
     const reveals = [...svg.querySelectorAll("[data-reveal]")];
     const moves = [...svg.querySelectorAll("[data-move]")];
@@ -2627,7 +2675,7 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
       "<b>④ 对齐：</b>RK3588 用 <code>frame_seq=42 ↔ trigger_seq=42</code> 配对；LiDAR <code>t_l=0.000</code>、Radar <code>t_r=0.000</code> 的帧到达后，按 seq/时间戳关联。",
       "<b>⑤ 融合：</b>以 <code>t_cam=4.900</code> 为参考：IMU 在 4.667/8.833 ms 间插值，LiDAR/Radar 做运动补偿，<code>p_cam(t_cam) = T_cw(t_cam) · T_wr(t_r) · p_r(t_r)</code>。"
     ];
-    const staticText = "静态：横轴是时间，不是物理距离。时间流（PPS/PHC/PTP）、信号流（PWM/曝光/SoE/DRDY）和数据流（timestamp/MIPI/IMU/LiDAR/Radar）全部展开。点击播放后按 0–35 ms 推进。";
+    const staticText = "静态：横轴是时间，不是物理距离。时间流（PPS/PHC/PTP）、信号流（PWM/曝光/SoE/DRDY）和数据流（timestamp/MIPI/ToF/IMU/LiDAR/Radar）全部展开。点击播放后按 0–35 ms 推进。";
     let t = TOTAL, playing = false, last = null, raf = 0, stage = -1;
 
     function xOf(ms) { return 200 + (ms / TOTAL) * 960; }
@@ -2656,7 +2704,8 @@ p_cam,4_lidar = T_cw(138.2) · T_wl(130.0) · p_lidar(130.0)
       seqEl.textContent = T >= 30 ? "42 ↔ 42" : T >= 2 ? "42 locked" : "—";
       syncEl.textContent = T >= 30 ? "matched" : T >= 0.8 ? "PHC locked" : "waiting";
       imuEl.textContent = T >= 8.833 ? "4.667 / 8.833" : T >= 4.667 ? "sample @4.667" : T >= 0.5 ? "sampling" : "—";
-      extEl.textContent = T >= 25 ? "L 20.0 / R 25.0" : T >= 20 ? "L 20.0" : "—";
+      tofEl.textContent = T >= 22 ? "22.0 / 20.0" : T >= 20 ? "— / 20.0" : "—";
+      extEl.textContent = T >= 25 ? "25.0" : "—";
     }
     function apply(ms, showAll) {
       reveals.forEach(el => setHidden(el, !showAll && ms < parseFloat(el.dataset.reveal)));

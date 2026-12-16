@@ -24,7 +24,7 @@ blocks:
       - label: "② 硬件拓扑"
         text: "<a href=\"/rk3588-multi-sensor-sync/docs/hardware-topology.html\">打开参考硬件拓扑</a>：可勾选模块、调帧率与曝光，查看触发/采集/IMU 的连接关系。"
       - label: "③ 交互时间轴"
-        text: "<a href=\"/rk3588-multi-sensor-sync/docs/timeline-interactive.html\">打开多模块同步与交互时间轴</a>：从 60 秒会话级缩放到 10 毫秒单帧级，直接看触发、曝光、读出和 IMU 的时序。"
+        text: "<a href=\"/rk3588-multi-sensor-sync/docs/timeline-interactive.html\">打开多模块同步与交互时间轴</a>：从 60 秒会话级缩放到 10 毫秒单帧级，直接看触发、曝光、读出和 IMU 的时序；F 区补了 ToF 帧中点、LiDAR 逐点时间，以及它们到 t_cam 的对齐。"
       - label: "阅读顺序"
         text: "先看方案与硬件拓扑，再看交互时间轴；下面的正文是同一内容的文字解释。"
 
@@ -122,7 +122,41 @@ blocks:
       否则高频振动的相位会整段错开。
 
   - type: divider
-    label: "五 · 多台机器怎么对齐"
+    label: "五 · ToF 和 LiDAR 怎么和相机对齐"
+    kind: section
+
+  - type: paragraph
+    text: >-
+      ToF 和 LiDAR 不能用“数据包什么时候到”去配相机。ToF 更像一帧一帧曝光的相机，
+      用积分/帧中点作为 <code>t_tof</code>；机械或半固态 LiDAR 则必须保留逐点或逐行的
+      <code>point_time</code>，固态 LiDAR 可以用积分/帧窗口。融合时统一选相机的曝光中点
+      <code>t_cam</code> 做参考时刻，不要求帧号相同，也不要求采样率相同。
+
+  - type: paragraph
+    text: >-
+      对齐的顺序是：先让各设备处在同一个时间域，再用 IMU 插值得到 <code>t_cam</code> 时刻的姿态，
+      把不同时间的点搬过来，最后用外参和内参做投影。LiDAR 逐点可写成
+      <code>p_cam(t_cam) = T_cw(t_cam) · T_wl(t_l) · p_lidar(t_l)</code>；ToF 可写成
+      <code>p_cam(t_cam) = T_cw(t_cam) · T_wt(t_tof) · p_tof(t_tof)</code>。
+      自车运动由 IMU 补偿，目标自身运动还需要跟踪或 Doppler，不能靠时间戳解决。
+
+  - type: highlight
+    title: "交互演示现在放在主图之前"
+    meta: "不再把 ToF/LiDAR 对齐埋在页尾"
+    points:
+      - label: "看时间关系"
+        text: "交互页 F 区已移到主时间轴之前：ToF 按积分/帧中点，LiDAR 按 point_time，和 t_cam 对齐。"
+      - label: "打开方式"
+        text: '<a href="/rk3588-multi-sensor-sync/docs/timeline-interactive.html#fusion">打开“从时间同步到数据融合”</a>，再切到上面的主时间轴看触发、曝光和读出。'
+
+  - type: paragraph
+    text: >-
+      还对照了 ATK RK3588 的 6.12 SDK：GMAC 的 stmmac 支持 PTP/PHC 和 MAC 硬件时间戳，
+      但 PHY 时间戳没有启用；RKCIF/RKISP 的 FS/FE 时间戳仍是 ktime，不是硬件事件锁存。
+      所以真实工程里仍然用 MCU/FPGA 触发时间戳板，SoC 负责接收和融合，不能用 SDK 的默认配置替代它。
+
+  - type: divider
+    label: "六 · 多台机器怎么对齐"
     kind: section
 
   - type: paragraph
@@ -133,7 +167,7 @@ blocks:
       放到同一根时间轴上仍然对得上。
 
   - type: divider
-    label: "六 · 工程上真正花时间的地方"
+    label: "七 · 工程上真正花时间的地方"
     kind: section
 
   - type: paragraph
