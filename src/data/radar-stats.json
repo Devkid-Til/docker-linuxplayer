@@ -3,16 +3,16 @@
   "window": "24h",
   "lists": {
     "media": 171,
-    "DRM": 432,
-    "mm": 223,
-    "PCI": 102,
-    "net": 572,
-    "fs": 210,
+    "DRM": 443,
+    "mm": 225,
+    "PCI": 101,
+    "net": 563,
+    "fs": 181,
     "virtio": 0,
-    "Rust": 43,
-    "LSM": 56,
+    "Rust": 44,
+    "LSM": 55,
     "block": 45,
     "arch": 20,
-    "rt": 43
+    "rt": 44
   }
 }
