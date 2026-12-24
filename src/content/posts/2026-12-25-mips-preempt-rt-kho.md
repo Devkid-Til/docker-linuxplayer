@@ -80,7 +80,7 @@ blocks:
       - label: 方案
         text: 三连共 14 贴：0/7 修 vmalloc 恢复泄漏并校验 bootmem 与 KASLR 槽位；0/3 用 get_unaligned() 读 64 位 FDT 属性、清过期 kho 属性；0/4 修 memmap 解析四个边角（越过畸形条目继续解析、地址 0 起点的排除项、类型转换不进 KASLR）。
       - label: 为什么
-        text: 按「有效数据也会踩的 bug 优先」排序——前两个 vmalloc 修复带 Fixes: 标签；加固类补丁刻意不带 tag，定位是抵御畸形记录而非修现存 bug，回传口径清楚。
+        text: "按「有效数据也会踩的 bug 优先」排序——前两个 vmalloc 修复带 Fixes: 标签；加固类补丁刻意不带 tag，定位是抵御畸形记录而非修现存 bug，回传口径清楚。"
       - label: 效益
         text: KHO 从「能跑」走向「扛造」；同日 liveupdate v3 把传入会话状态暴露到 sysfs（chrisdown 参与评审），这条热升级链路整体在往可用推进。
       - label: 下一步
