@@ -277,7 +277,7 @@ blocks:
     meta: "〔12-27 04:35 北京〕· rust: drm: gem: reject unaligned object sizes + rust: device: fix parent device lifetime"
     points:
       - label: 定位
-        text: Rust DRM 抽象层 GEM 对象——size 未对齐会导致页计算错乱；rust: device 父设备引用生命周期假设错了。
+        text: "Rust DRM 抽象层 GEM 对象——size 未对齐会导致页计算错乱；rust: device 父设备引用生命周期假设错了。"
       - label: 做法
         text: 两贴同日发出：GEM 层校验 size 对齐；device 层修 parent 引用的生命周期。
       - label: 效益
