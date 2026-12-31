@@ -71,8 +71,12 @@ const BEIJING_RE = /〔\s*(\d{2})-(\d{2})\s+(\d{2}):(\d{2})\s*北京\s*〕/g;
 const claims = [...article.matchAll(BEIJING_RE)].map((m) => {
   const [, mo, d, hh, mm] = m;
   // 年份取文章里出现的第一个 4 位年份（frontmatter date 优先）
-  const ym = article.match(/^date:\s*["']?(\d{4})-/m);
-  const year = ym ? Number(ym[1]) : new Date().getFullYear();
+  const ym = article.match(/^date:\s*["']?(\d{4})-(\d{2})-(\d{2})/m);
+  let year = ym ? Number(ym[1]) : new Date().getFullYear();
+  // 跨年：声明的 MM-DD 晚于文章日期（如 01-01 的文章引用 12-31），取上一年
+  if (ym && (Number(mo) > Number(ym[2]) || (Number(mo) === Number(ym[2]) && Number(d) > Number(ym[3])))) {
+    year -= 1;
+  }
   // 构造「北京时间」的绝对时刻 → 转成 UTC 毫秒
   const asUtc = Date.UTC(year, Number(mo) - 1, Number(d), Number(hh) - 8, Number(mm));
   return { raw: m[0], year, mo, d, hh, mm, utcMs: asUtc };
