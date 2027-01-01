@@ -192,3 +192,11 @@ PY
 **根因**：`generate-cover.sh` 不对 topic 做宽度适配或截断告警，长标题直接溢出画布。
 **修复/护栏**：封面 topic 控制在 **≤14 个汉字宽度**（含英文符号按宽度估算），只放钩子、不加第二句；生成后**必须 Read 图片回看**，不能只看「cover written」。
 **元教训**：**「脚本成功写出文件」不等于「产物可用」**——凡是生成类产物（封面、图表、视频），都要看一眼最终像素/画面，退出码只说明没崩。
+
+## 2027-01-01 · mirror-lookup 全阴性的假信号：patch.msgid.link 不被索引收录
+
+**上下文**：2026-12 月报命运追踪，53 组头条 mid 经 `mirror-lookup.sh query` 全部返回「未合入」。
+**表现**：结果反常（合并窗口已过 10 天，Rust pull 等应已合入）；主题核对发现 dcache 系列等 6 组实际已在 mainline。
+**根因**：合入提交的 `Link:` trailer 使用 `patch.msgid.link` 域名（Brauner 等人的 b4 工作流），而 mirror-lookup 的 mid 索引只匹配 `lore.kernel.org` 域名——**阴性结果不等于未合入**。
+**修复/护栏**：命运追踪必须两道——mid 查询 + 提交主题核对（b4 系列可从 mid slug 推出 patch-1 变体再查）。镜像脚本侧可在索引时把 `patch.msgid.link/<mid>` 与 `lore.kernel.org/r/<mid>` 归一到同一 mid 键。
+**元教训**：**全量同向结果（53/53 未合入）本身就是可疑信号**——反查前先拿一条已知合入的做阳性对照。
