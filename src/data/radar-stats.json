@@ -2,16 +2,16 @@
   "date": "2027-01-02",
   "window": "24h",
   "lists": {
-    "media": 57,
-    "DRM": 77,
+    "media": 58,
+    "DRM": 75,
     "mm": 24,
-    "PCI": 18,
-    "net": 234,
-    "fs": 33,
+    "PCI": 20,
+    "net": 236,
+    "fs": 30,
     "virtio": 0,
     "Rust": 5,
-    "LSM": 10,
-    "block": 45,
+    "LSM": 7,
+    "block": 44,
     "arch": 2,
     "rt": 2
   }
